@@ -1,0 +1,19 @@
+{
+  "cases": [
+    {
+      "id": "published-h100-c06",
+      "incident_id": "public-h100-c06",
+      "origin": "public_experiment",
+      "replay": "h100-pilot-replay.json",
+      "expected_layers": ["inference"]
+    },
+    {
+      "id": "engine-counterevidence",
+      "incident_id": "fixture-engine-counterevidence",
+      "origin": "fixture",
+      "replay": "pilot-counterevidence.json",
+      "expected_layers": ["inference"],
+      "counterexample": {"layer": "inference", "probe": "engine_ready"}
+    }
+  ]
+}

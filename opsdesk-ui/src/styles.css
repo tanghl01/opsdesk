@@ -1,0 +1,116 @@
+:root {
+  font-family: "Noto Sans SC Variable", "Microsoft YaHei UI", sans-serif;
+  color-scheme: light;
+}
+
+#opsdesk-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+}
+
+.desk-content {
+  max-width: 1260px;
+  margin: 0 auto;
+}
+
+.code-spread,
+.event-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+code {
+  font: 12px/1.65 "Cascadia Mono", Consolas, monospace;
+  background: #eef3f8;
+  border-radius: 4px;
+  padding: 2px 6px;
+  overflow-wrap: anywhere;
+}
+
+.event-tags,
+.note > span {
+  color: #526277;
+  font-size: 12px;
+}
+
+.timeline-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+}
+
+.timeline-row::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  bottom: -12px;
+  left: 4px;
+  border-left: 1px solid #ccd6e2;
+}
+
+.timeline-row:last-child::before { display: none; }
+
+.timeline-dot {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: #1976b8;
+}
+
+.timeline-content {
+  padding: 2px 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.evidence-row,
+.note {
+  border-left: 2px solid #bed4e4;
+  padding: 4px 8px;
+}
+
+.date-field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid #8997a7;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.payload-example {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 12px;
+  background: #eef3f8;
+  border-radius: 8px;
+  font: 12px/1.7 "Cascadia Mono", Consolas, monospace;
+}
+
+.saved-connection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.service-rule {
+  padding: 12px 0 0;
+  border-top: 1px solid #e2e8f0;
+}
+
+.over-limit {
+  color: #a1261e;
+  font-weight: 700;
+}
+
+.evidence-list {
+  margin: 0;
+  padding-left: 20px;
+}

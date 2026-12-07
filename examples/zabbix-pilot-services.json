@@ -1,0 +1,40 @@
+{
+  "services": [
+    {
+      "id": "orders-host/prod/east/commerce",
+      "name": "订单服务主机",
+      "owner_team": "commerce",
+      "groups": ["commerce-observers", "commerce-oncall"],
+      "event_operators": ["commerce-oncall"],
+      "sources": {
+        "zabbix": {
+          "url_env": "OPS_ZABBIX_URL",
+          "token_env": "OPS_ZABBIX_READ_TOKEN",
+          "labels": {"job": "orders-host", "environment": "prod", "cluster": "east"},
+          "zabbix": {
+            "hostid": "10101",
+            "items": {
+              "disk_free": {"itemid": "55001", "history": 0, "aggregate": "min"},
+              "disk_free_samples": {"itemid": "55001", "history": 0, "aggregate": "count"}
+            }
+          }
+        }
+      },
+      "alert_investigation": {"window": "5m", "baseline_offset": "15m"},
+      "recovery": [
+        {"probe": "disk_free", "sample_probe": "disk_free_samples", "min_value": 15, "min_samples": 4}
+      ]
+    }
+  ],
+  "alert_receivers": [
+    {
+      "id": "zabbix",
+      "provider": "zabbix",
+      "token_env": "OPS_ZABBIX_WEBHOOK_TOKEN",
+      "review_groups": ["commerce-oncall"],
+      "routes": [
+        {"scope": "orders-host/prod/east/commerce", "labels": {"hostid": "10101", "env": "prod"}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "opsdesk-ui",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "vite build" },
+  "dependencies": {
+    "@cloudscape-design/components": "3.0.1433",
+    "@cloudscape-design/global-styles": "^1.0.0",
+    "@fontsource-variable/noto-sans-sc": "5.3.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": { "vite": "^6.4.0" }
+}

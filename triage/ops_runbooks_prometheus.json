@@ -1,0 +1,1472 @@
+[
+  {
+    "id": "RB-PROM-AlertmanagerClusterCrashlooping",
+    "domain": "monitoring",
+    "title": "Alertmanager Cluster Crashlooping",
+    "tags": "AlertmanagerClusterCrashlooping 告警通知 告警发送 集群",
+    "aliases": [
+      "AlertmanagerClusterCrashlooping"
+    ],
+    "body": "# AlertmanagerClusterCrashlooping\n\n## Meaning\n\nHalf or more of the Alertmanager instances within the same cluster are crashlooping.\n\n## Impact\n\nAlerts could be notified multiple time unless pods are crashing to fast and no alerts can be sent.\n\n## Diagnosis\n\n```shell\nkubectl get pod -l app=alertmanager\n\nNAMESPACE   NAME                    READY   STATUS              RESTARTS    AGE\ndefault     alertmanager-main-0     1/2     CrashLoopBackOff    37107 2d\ndefault     alertmanager-main-1     2/2     Running             0 43d\ndefault     alertmanager-main-2     2/2     Running             0 43d \n```\n\nFind the root cause by looking to events for a given pod/deployement\n\n```shell\nkubectl get events --field-selector involvedObject.name=alertmanager-main-0\n```\n\n## Mitigation\n\nMake sure pods have enough resources (CPU, MEM) to work correctly.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/alertmanager/AlertmanagerClusterCrashlooping.md"
+  },
+  {
+    "id": "RB-PROM-AlertmanagerClusterDown",
+    "domain": "monitoring",
+    "title": "Alertmanager Cluster Down",
+    "tags": "AlertmanagerClusterDown 告警通知 告警发送 集群",
+    "aliases": [
+      "AlertmanagerClusterDown"
+    ],
+    "body": "# AlertmanagerClusterDown\n\n## Meaning\n\nHalf or more of the Alertmanager instances within the same cluster are down. \n\n## Impact\n\nYou have an unstable cluster, if everything goes wrong you will lose the whole cluster.\n\n## Diagnosis\n\nVerify why pods are not running.\nYou can get a big picture with `events`.\n\n```shell\n$ kubectl get events --field-selector involvedObject.kind=Pod | grep alertmanager\n```\n\n## Mitigation\n\nThere are no cheap options to mitigate this risk.\nVerifying any new changes in preprod before production environment should improve stability.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/alertmanager/AlertmanagerClusterDown.md"
+  },
+  {
+    "id": "RB-PROM-AlertmanagerClusterFailedToSendAlerts",
+    "domain": "monitoring",
+    "title": "Alertmanager Cluster Failed To Send Alerts",
+    "tags": "AlertmanagerClusterFailedToSendAlerts 告警通知 告警发送 集群",
+    "aliases": [
+      "AlertmanagerClusterFailedToSendAlerts"
+    ],
+    "body": "# AlertmanagerClusterFailedToSendAlerts\n\n## Meaning\n\nAll instances failed to send notification to an integration. \n\n## Impact\n\nYou will not receive a notification when an alert is raised.\n\n## Diagnosis\n\nNo alerts are received at the integration level from the cluster. \n\n## Mitigation\n\nDepending on the integration, correct the integration with the faulty instance (network, authorization token, firewall...)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/alertmanager/AlertmanagerClusterFailedToSendAlerts.md"
+  },
+  {
+    "id": "RB-PROM-AlertmanagerConfigInconsistent",
+    "domain": "monitoring",
+    "title": "Alertmanager ConfigInconsistent",
+    "tags": "AlertmanagerConfigInconsistent 告警通知 告警发送 集群",
+    "aliases": [
+      "AlertmanagerConfigInconsistent"
+    ],
+    "body": "# AlertmanagerConfigInconsistent\n\n## Meaning\n\nThe configuration between instances inside a cluster is inconsistent.\n\n## Impact\n\nConfiguration inconsistency can be multiple and impact is hard to predict. \nNevertheless, in most cases the alert might be lost or routed to the incorrect integration. \n\n## Diagnosis\n\nRun a `diff` tool between all `alertmanager.yml` that are deployed to find what is wrong.\nYou could run a job within your CI to avoid this issue in the future.\n\n## Mitigation\n\nDelete the incorrect secret and deploy the correct one.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/alertmanager/AlertmanagerConfigInconsistent.md"
+  },
+  {
+    "id": "RB-PROM-AlertmanagerFailedReload",
+    "domain": "monitoring",
+    "title": "Alertmanager Failed Reload",
+    "tags": "AlertmanagerFailedReload 告警通知 告警发送 集群",
+    "aliases": [
+      "AlertmanagerFailedReload"
+    ],
+    "body": "# AlertmanagerFailedReload\n\n## Meaning\n\nThe alert `AlertmanagerFailedReload` is triggered when the Alertmanager instance\nfor the cluster monitoring stack has consistently failed to reload its\nconfiguration for a certain period.\n\n## Impact\n\nThe impact depends on the type of the error you will find in the logs.\nMost of the time, previous configuration is still working, thanks to multiple\ninstances, so avoid deleting existing pods.\n\n## Diagnosis\n\nVerify if there is an error in `config-reloader` container logs.\nHere an example with network issues.\n\n```shell\n$ kubectl logs sts/alertmanager-main -c config-reloader\n\nlevel=error ts=2021-09-24T11:24:52.69629226Z caller=runutil.go:101 msg=\"function failed. Retrying in next tick\" err=\"trigger reload: reload request failed: Post \\\"http://localhost:9093/alertmanager/-/reload\\\": dial tcp [::1]:9093: connect: connection refused\"\n```\n\nYou can also verify directly `alertmanager.yaml` file (default: `/etc/alertmanager/config/alertmanager.yaml`).\n\n## Mitigation\n\nRunning [amtool check-config alertmanager.yaml](https://github.com/prometheus/alertmanager#amtool)\non your configuration file will help you detect problem related to syntax.\nYou could also rollback `alertmanager.yaml` to the previous version in order\nto get back to a stable version.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/alertmanager/AlertmanagerFailedReload.md"
+  },
+  {
+    "id": "RB-PROM-AlertmanagerFailedToSendAlerts",
+    "domain": "monitoring",
+    "title": "Alertmanager Failed To Send Alerts",
+    "tags": "AlertmanagerFailedToSendAlerts 告警通知 告警发送 集群",
+    "aliases": [
+      "AlertmanagerFailedToSendAlerts"
+    ],
+    "body": "# AlertmanagerFailedToSendAlerts\n\n## Meaning\n\nAt least one instance is unable to routed alert to the corresponding integration.\n\n## Impact\n\nNo impact since another instance should be able to send the notification,\nunless `AlertmanagerClusterFailedToSendAlerts` is also triggerd for the same integration.\n\n## Diagnosis\n\nVerify the amount of failed notification per alert-manager-[instance] for\na specific integration.\n\nYou can look metrics exposed in prometheus console using promQL.\nFor exemple the following query will display the number of failed\nnotifications per instance for pager duty integration.\nWe have 3 instances involved in the example bellow.\n\n```promql\nrate(alertmanager_notifications_total{integration=\"pagerduty\"}[5m])\n```\n\n![image](https://user-images.githubusercontent.com/3153333/143552468-ff573f1a-19a6-44ea-9c85-631687d01bf9.png)\n\n\n## Mitigation\n\nDepending on the integration, you can have a look to alert-manager logs and act (network, authorization token, firewall...)\n\nDepending on the integration, you can have a look to alert-manager logs\nand act (network, authorization token, firewall...)\n\n```shell\nkubectl -n monitoring logs -l 'alertmanager=main' -c alertmanager\n```",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/alertmanager/AlertmanagerFailedToSendAlerts.md"
+  },
+  {
+    "id": "RB-PROM-AlertmanagerMembersInconsistent",
+    "domain": "monitoring",
+    "title": "Alertmanager Members Inconsistent",
+    "tags": "AlertmanagerMembersInconsistent 告警通知 告警发送 集群",
+    "aliases": [
+      "AlertmanagerMembersInconsistent"
+    ],
+    "body": "# AlertmanagerMembersInconsistent\n\n## Meaning\n\nAt least one of alertmanager cluster members cannot be found.\n\n## Impact\n\n## Diagnosis\n\nCheck if IP addresses discovered by alertmanager cluster are the same ones as in alertmanager Service. Following example show possible inconsistency in Endpoint IP addresses:\n\n```shell\n$ kubectl describe svc alertmanager-main\n\nName:              alertmanager-main\nNamespace:         monitoring\n...\nEndpoints:         10.128.2.3:9095,10.129.2.5:9095,10.131.0.44:9095\n\n$ kubectl get pod -o wide | grep alertmanager-main\n\nalertmanager-main-0                            5/5     Running   0          11d     10.129.2.6\nalertmanager-main-1                            5/5     Running   0          2d16h   10.131.0.44     \nalertmanager-main-2                            5/5     Running   0          6d      10.128.2.3  \n```\n\n## Mitigation\n\nDeleting an incorrect Endpoint should trigger its recreation with a correct IP address.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/alertmanager/AlertmanagerMembersInconsistent.md"
+  },
+  {
+    "id": "RB-PROM-etcdBackendQuotaLowSpace",
+    "domain": "kubernetes",
+    "title": "etcdBackendQuotaLowSpace",
+    "tags": "etcdBackendQuotaLowSpace 控制平面 etcd 一致性",
+    "aliases": [
+      "etcdBackendQuotaLowSpace"
+    ],
+    "body": "# etcdBackendQuotaLowSpace\n\n## Meaning\n\nThis alert fires when the total existing DB size exceeds 95% of the maximum\nDB quota. The consumed space is in Prometheus represented by the metric\n`etcd_mvcc_db_total_size_in_bytes`, and the DB quota size is defined by\n`etcd_server_quota_backend_bytes`.\n\n## Impact\n\nIn case the DB size exceeds the DB quota, no writes can be performed anymore on\nthe etcd cluster. This further prevents any updates in the cluster, such as the\ncreation of pods.\n\n## Diagnosis\n\nThe following two approaches can be used for the diagnosis.\n\n### CLI Checks\n\nTo run `etcdctl` commands, we need to `rsh` into the `etcdctl` container of any\netcd pod.\n\n```shell\n$ NAMESPACE=\"kube-etcd\"\n$ kubectl rsh -c etcdctl -n $NAMESPACE $(kubectl get po -l app=etcd -oname -n $NAMESPACE | awk -F\"/\" 'NR==1{ print $2 }')\n```\n\nValidate that the `etcdctl` command is available:\n\n```shell\n$ etcdctl version\n```\n\n`etcdctl` can be used to fetch the DB size of the etcd endpoints.\n\n```shell\n$ etcdctl endpoint status -w table\n```\n\n### PromQL queries\n\nCheck the percentage consumption of etcd DB with the following query in the\nmetrics console:\n\n```promql\n(etcd_mvcc_db_total_size_in_bytes / etcd_server_quota_backend_bytes) * 100\n```\n\nCheck the DB size in MB that can be reduced after defragmentation:\n\n```promql\n(etcd_mvcc_db_total_size_in_bytes - etcd_mvcc_db_total_size_in_use_in_bytes)/1024/1024\n```\n\n## Mitigation\n\n### Capacity planning\n\nIf the `etcd_mvcc_db_total_size_in_bytes` shows that you are growing close to\nthe `etcd_server_quota_backend_bytes`, etcd almost reached max capacity and it's\nstart planning for new cluster.\n\nIn the meantime before migration happens, you can use defrag to gain some time.\n\n### Defrag\n\nWhen the etcd DB size increases, we can defragment existing etcd DB to optimize\nDB consumption as described in [etcdDefragmentation](https://etcd.io/dkubectls/v3.4.0/op-guide/maintenance/).\nRun the following command in all etcd pods.\n\n```shell\n$ etcdctl defrag\n```\n\nAs validation, check the endpoint status of etcd members to know the reduced\nsize of etcd DB. Use for this purpose the same diagnostic approaches as listed\nabove. More space should be available now.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/etcd/etcdBackendQuotaLowSpace.md"
+  },
+  {
+    "id": "RB-PROM-etcdGRPCRequestsSlow",
+    "domain": "kubernetes",
+    "title": "etcdGRPCRequestsSlow",
+    "tags": "etcdGRPCRequestsSlow 控制平面 etcd 一致性",
+    "aliases": [
+      "etcdGRPCRequestsSlow"
+    ],
+    "body": "# etcdGRPCRequestsSlow\n\n## Meaning\n\nThis alert fires when the 99th percentile of etcd gRPC requests are too slow.\n\n## Impact\n\nWhen requests are too slow, they can lead to various scenarios like leader\nelection failure, slow reads and writes.\n\n## Diagnosis\n\nThis could be result of slow disk (due to fragmented state) or CPU contention.\n\n### Slow disk\n\nOne of the most common reasons for slow gRPC requests is disk. Checking disk\nrelated metrics and dashboards should provide a more clear picture.\n\n#### PromQL queries used to troubleshoot\n\nVerify the value of how slow the etcd gRPC requests are by using the following\nquery in the metrics console:\n\n```promql\nhistogram_quantile(0.99, sum(rate(grpc_server_handling_seconds_bucket{job=~\".*etcd.*\", grpc_type=\"unary\"}[5m])) without(grpc_type))\n```\n\nThat result should give a rough timeline of when the issue started.\n\n`etcd_disk_wal_fsync_duration_seconds_bucket` reports the etcd disk fsync\nduration, `etcd_server_leader_changes_seen_total` reports the leader changes. To\nrule out a slow disk and confirm that the disk is reasonably fast, 99th\npercentile of the `etcd_disk_wal_fsync_duration_seconds_bucket` should be less\nthan 10ms. Query in metrics UI:\n\n```promql\nhistogram_quantile(0.99, sum by (instance, le) (irate(etcd_disk_wal_fsync_duration_seconds_bucket{job=\"etcd\"}[5m])))\n```\n\n#### Console dashboards\n\nIn the OpenShift dashboard console under Observe section, select the etcd\ndashboard. There are both RPC rate as well as Disk Sync Duration dashboards\nwhich will assist with further issues.\n\n### Resource exhaustion\n\nIt can happen that etcd responds slower due to CPU resource exhaustion.\nThis was seen in some cases when one application was requesting too much CPU\nwhich led to this alert firing for multiple methods.\n\nOften if this is the case, we also see\n`etcd_disk_wal_fsync_duration_seconds_bucket` slower as well.\n\nTo confirm this is the cause of the slow requests either:\n\n1. In OpenShift console on primary page under \"Cluster utilization\" view the\n   requested CPU vs available.\n\n2. PromQL query is the following to see top consumers of CPU:\n\n```promql\n      topk(25, sort_desc(\n        sum by (namespace) (\n          (\n            sum(avg_over_time(pod:container_cpu_usage:sum{container=\"\",pod!=\"\"}[5m])) BY (namespace, pod)\n            *\n            on(pod,namespace) group_left(node) (node_namespace_pod:kube_pod_info:)\n          )\n          *\n          on(node) group_left(role) (max by (node) (kube_node_role{role=~\".+\"}))\n        )\n      ))\n```\n\n## Mitigation\n\n### Fragmented state\n\nIn the case of slow fisk or when the etcd DB size increases, we can defragment\nexisting etcd DB to optimize DB consumption as described in\n[etcdDefragmentation](https://etcd.io/docs/v3.4.0/op-guide/maintenance/).\nRun the following command in all etcd pods.\n\n```console\n$ etcdctl defrag\n```\n\nAs validation, check the endpoint status of etcd members to know the reduced\nsize of etcd DB. Use for this purpose the same diagnostic approaches as listed\nabove. More space should be available now.\n\nFurther info on etcd best practices can be found in the [etcdPractices](https://docs.openshift.com/container-platform/4.7/scalability_and_performance/recommended-host-practices.html#recommended-etcd-practices).",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/etcd/etcdGRPCRequestsSlow.md"
+  },
+  {
+    "id": "RB-PROM-etcdHighFsyncDurations",
+    "domain": "kubernetes",
+    "title": "etcdHighFsyncDurations",
+    "tags": "etcdHighFsyncDurations 控制平面 etcd 一致性",
+    "aliases": [
+      "etcdHighFsyncDurations"
+    ],
+    "body": "# etcdHighFsyncDurations\n\n## Meaning\n\nThis alert fires when the 99th percentile of etcd disk fsync duration is too\nhigh for 10 minutes.\n\n<details>\n<summary>Full context</summary>\n\nEvery write request sent to etcd has to be [fsync'd][fsync] to disk by the leader node, transmitted to its peers, and fsync'd to those disks as well before etcd can tell the client that the write request succeeded (as part of the [Raft consensus algorithm][raft]). As a result of all those fsync's, etcd cares a LOT about disk latency, which this alert picks up on.\n\nEtcd instances perform poorly on network-attached storage. Directly-attached spinning disks may work, but solid-state disks or better [are recommended][etcd-disks] for larger clusters. For very large clusters, you may even consider a [separate etcd cluster just for events][etcd-events] to reduce the write load.\n\n</details>\n\n## Impact\n\nWhen this happens it can lead to various scenarios like leader election failure,\nfrequent leader elections, slow reads and writes.\n\n## Diagnosis\n\nThis could be result of slow disk possibly due to fragmented state in etcd or\nsimply due to slow disk.\n\n### Slow disk\n\nChecking disk related metrics and dashboards should provide a more clear\npicture.\n\n#### PromQL queries used to troubleshoot\n\n`etcd_disk_wal_fsync_duration_seconds_bucket` reports the etcd disk fsync\nduration, `etcd_server_leader_changes_seen_total` reports the leader changes. To\nrule out a slow disk and confirm that the disk is reasonably fast, 99th\npercentile of the `etcd_disk_wal_fsync_duration_seconds_bucket` should be less\nthan 10ms. Query in metrics UI:\n\n```promql\nhistogram_quantile(0.99, sum by (instance, le) (irate(etcd_disk_wal_fsync_duration_seconds_bucket{job=\"etcd\"}[5m])))\n```\n\n## Mitigation\n\n### Fragmented state\n\nIn the case of slow fisk or when the etcd DB size increases, we can defragment\nexisting etcd DB to optimize DB consumption as described in\n[here][etcdDefragmentation]. Run the following command in all etcd pods.\n\n```console\n$ etcdctl defrag\n```\n\nAs validation, check the endpoint status of etcd members to know the reduced\nsize of etcd DB. Use for this purpose the same diagnostic approaches as listed\nabove. More space should be available now.\n\nFurther info on etcd best practices can be found in the [OpenShift docs\nhere][etcdPractices].\n\n- [fsync](https://man7.org/linux/man-pages/man2/fsync.2.html)\n- [raft](https://en.wikipedia.org/wiki/Raft_(algorithm)#Log_replication)\n- [etcd-disks](https://etcd.io/docs/v3.5/op-guide/hardware/#disks)\n- [etcd-events](https://github.com/kubernetes/kubernetes/issues/4432)\n- [etcdDefragmentation](https://etcd.io/docs/v3.4.0/op-guide/maintenance/)\n- [etcdPractices](https://docs.openshift.com/container-platform/4.7/scalability_and_performance/recommended-host-practices.html#recommended-etcd-practices_)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/etcd/etcdHighFsyncDurations.md"
+  },
+  {
+    "id": "RB-PROM-etcdHighNumberOfFailedGRPCRequests",
+    "domain": "kubernetes",
+    "title": "etcdHighNumberOfFailedGRPCRequests",
+    "tags": "etcdHighNumberOfFailedGRPCRequests 控制平面 etcd 一致性",
+    "aliases": [
+      "etcdHighNumberOfFailedGRPCRequests"
+    ],
+    "body": "# etcdHighNumberOfFailedGRPCRequests\n\n## Meaning\n\nThis alert fires when at least 5% of etcd gRPC requests failed in the past 10\nminutes.\n\n## Impact\n\nFirst establish which gRPC method is failing, this will be visible in the alert.\nIf it's not part of the alert, the following query will display method and etcd\ninstance that has failing requests:\n\n```promql\n100 * sum without(grpc_type, grpc_code)\n(rate(grpc_server_handled_total{grpc_code=~\"Unknown|FailedPrecondition|ResourceExhausted|Internal|Unavailable|DataLoss|DeadlineExceeded\",job=\"etcd\"}[5m]))\n/ sum without(grpc_type, grpc_code)\n(rate(grpc_server_handled_total{job=\"etcd\"}[5m])) > 5 and on()\n(sum(cluster_infrastructure_provider{type!~\"ipi|BareMetal\"} == bool 1))\n```\n\n## Diagnosis\n\nAll the gRPC errors should also be logged in each respective etcd instance logs.\nYou can get the instance name from the alert that is firing or by running the\nquery detailed above. Those etcd instance logs should serve as further insight\ninto what is wrong.\n\nTo get logs of etcd containers either check the instance from the alert and\ncheck logs directly or run the following:\n\n```shell\nNAMESPACE=\"kube-etcd\"\nkubectl logs -n $NAMESPACE -lapp=etcd etcd\n```\n\n## Mitigation\n\nDepending on the above diagnosis, the issue will most likely be described in the\nerror log line of either etcd or openshift-etcd-operator. Most likely causes\ntend to be networking issues.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/etcd/etcdHighNumberOfFailedGRPCRequests.md"
+  },
+  {
+    "id": "RB-PROM-etcdInsufficientMembers",
+    "domain": "kubernetes",
+    "title": "etcdInsufficientMembers",
+    "tags": "etcdInsufficientMembers 控制平面 etcd 一致性",
+    "aliases": [
+      "etcdInsufficientMembers"
+    ],
+    "body": "# etcdInsufficientMembers\n\n## Meaning\n\nThis alert fires when there are fewer instances available than are needed by\netcd to be healthy.\nThis means that etcd cluster has not enough members in the cluster to create quorum.\n\n## Impact\n\nWhen etcd does not have a majority of instances available the Kubernetes and\nOpenShift APIs will reject read and write requests and operations that preserve\nthe health of workloads cannot be performed.\n\nIn general loosing quorum will switch etcd to read only, which effectively renders k8s api read only.\nIt is possible to read the current state, but not possible to update it.\n\n## Diagnosis\n\nThis can occur when multiple control plane nodes are powered off or are unable to\nconnect to each other via the network. Check that all control plane nodes are\npowered on and that network connections between each machine are functional.\n\nCheck any other critical, warning or info alerts firing that can assist with the\ndiagnosis.\n\nLogin to the cluster. Check health of master nodes if any of them is in\n`NotReady` state or not.\n\n```shell\n$ kubectl get nodes -l node-role.kubernetes.io/master=\n```\n\n### General etcd health\n\nTo run `etcdctl` commands, we need to `exec` into the `etcdctl` container of any\netcd pod.\n\n```shell\n$ kubectl exec -c etcdctl -n openshift-etcd $(kubectl get po -l app=etcd -oname -n openshift-etcd | awk -F\"/\" 'NR==1{ print $2 }')\n```\n\nValidate that the `etcdctl` command is available:\n\n```shell\n$ etcdctl version\n```\n\nRun the following command to get the health of etcd:\n\n```shell\n$ etcdctl endpoint health -w table\n```\n\n## Mitigation\n\n### Disaster and recovery\n\nIf an upgrade is in progress, the alert may automatically resolve in some time\nwhen the master node comes up again. If MCO is not working on the master node,\ncheck the cloud provider to verify if the master node instances are running or not.\n\nIn the case when you are running on AWS, the AWS instance retirement might need\na manual reboot of the master node.\n\nAs a last resort if none of the above fix the issue and the alert is still\nfiring, for etcd specific issues follow the steps described in the\n[disaster-recovery](https://docs.openshift.com/container-platform/4.7/backup_and_restore/control_plane_backup_and_restore/disaster_recovery/about-disaster-recovery.html).",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/etcd/etcdInsufficientMembers.md"
+  },
+  {
+    "id": "RB-PROM-etcdMembersDown",
+    "domain": "kubernetes",
+    "title": "etcdMembersDown",
+    "tags": "etcdMembersDown 控制平面 etcd 一致性",
+    "aliases": [
+      "etcdMembersDown"
+    ],
+    "body": "# etcdMembersDown\n\n## Meaning\n\nThis alert fires when one or more etcd member goes down and evaluates the\nnumber of etcd members that are currently down. Often, this alert was observed\nas part of a cluster upgrade when a master node is being upgraded and requires a\nreboot.\n\n## Impact\n\nIn etcd a majority of (n/2)+1 has to agree on membership changes or key-value\nupgrade proposals. With this approach, a split-brain inconsistency can be\navoided. In the case that only one member is down in a 3-member cluster, it\nstill can make forward progress. Due to the fact that the quorum is 2 and 2\nmembers are still alive. However, when more members are down, the cluster\nbecomes unrecoverable.\n\n## Diagnosis\n\nLogin to the cluster. Check health of master nodes if any of them is in\n`NotReady` state or not.\n\n```shell\n$ kubectl get nodes -l node-role.kubernetes.io/master=\n```\n\nIn case there is no upgrade going on, but there is a change in the\n`machineconfig` for the master pool causing a rolling reboot of each master\nnode, this alert can be triggered as well. We can check if the\n`machineconfiguration.openshift.io/state : Working` annotation is set for any of\nthe master nodes. This is the case when the [machine-config-operator\n(MCO)](https://github.com/openshift/machine-config-operator) is working on it.\n\n```shell\n$ kubectl get nodes -l node-role.kubernetes.io/master= -o template --template='{{range .items}}{{\"===> node:> \"}}{{.metadata.name}}{{\"\\n\"}}{{range $k, $v := .metadata.annotations}}{{println $k \":\" $v}}{{end}}{{\"\\n\"}}{{end}}'\n```\n\n### General etcd health\n\nTo run `etcdctl` commands, we need to `exec` into the `etcdctl` container of any\netcd pod.\n\n```shell\n$ kubectl exec -c etcdctl -n openshift-etcd $(kubectl get po -l app=etcd -oname -n openshift-etcd | awk -F\"/\" 'NR==1{ print $2 }')\n```\n\nValidate that the `etcdctl` command is available:\n\n```shell\n$ etcdctl version\n```\n\nRun the following command to get the health of etcd:\n\n```shell\n$ etcdctl endpoint health -w table\n```\n\n## Mitigation\n\nIf an upgrade is in progress, the alert may automatically resolve in some time\nwhen the master node comes up again. If MCO is not working on the master node,\ncheck the cloud provider to verify if the master node instances are running or not.\n\nIn the case when you are running on AWS, the AWS instance retirement might need\na manual reboot of the master node.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/etcd/etcdMembersDown.md"
+  },
+  {
+    "id": "RB-PROM-etcdNoLeader",
+    "domain": "kubernetes",
+    "title": "etcdNoLeader",
+    "tags": "etcdNoLeader 控制平面 etcd 一致性",
+    "aliases": [
+      "etcdNoLeader"
+    ],
+    "body": "# etcdNoLeader\n\n## Meaning\n\nThis alert is triggered when etcd cluster does not have a leader for more than 1\nminute.\nThis can happen if nodes from the cluster are orphaned - they were part of the cluster\nbut now they are in minority and thus can not form a cluster,\nfor example due to network partition. \n\n## Impact\n\nWhen there is no leader, Kubernetes API will not be able to work\nas expected and cluster cannot process any writes or reads, and any write\nrequests are queued for processing until a new leader is elected. Operations\nthat preserve the health of the workloads cannot be performed.\n\nIn general loosing quorum will switch etcd to read only, which effectively renders k8s api read only.\nIt is possible to read the current state, but not possible to update it.\n\n## Diagnosis\n\n### Control plane nodes issue\n\nThis can occur multiple control plane nodes are powered off or are unable to\nconnect each other via the network. Check that all control plane nodes are\npowered and that network connections between each machine are functional.\n\n### Slow disk issue\n\nAnother potential cause could be slow disk, inspect the `Disk Sync\nDuration`dashboard, as well as the `Total Leader Elections Per Day` to get more\ninsight and help with diagnosis.\n\n### Other\n\nCheck the logs of etcd containers to see any further information and to verify\nthat etcd does not have leader.\nLogs should contain something like `etcdserver: no leader`.\n\n## Mitigation\n\n### Disaster and recovery\n\nFollow the steps described in the [disaster-recovery](https://docs.openshift.com/container-platform/4.7/backup_and_restore/control_plane_backup_and_restore/disaster_recovery/about-disaster-recovery.html)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/etcd/etcdNoLeader.md"
+  },
+  {
+    "id": "RB-PROM-InfoInhibitor",
+    "domain": "monitoring",
+    "title": "Info Inhibitor",
+    "tags": "InfoInhibitor 采集失败 监控抓取 目标不可达",
+    "aliases": [
+      "InfoInhibitor"
+    ],
+    "body": "# InfoInhibitor\n\n## Meaning\n\nThis is an alert that is used to inhibit info alerts.\n\nBy themselves, the info-level alerts are sometimes very noisy,\nbut they are relevant when combined with other alerts.\n\n<details>\n<summary>Full context</summary>\n\nMore information about the alert and design considerations can be found in a [kube-prometheus issue](https://github.com/prometheus-operator/kube-prometheus/issues/861)\n</details>\n\n## Impact\n\nAlert does not have any impact and it is used only as a workaround to a missing feature in alertmanager.\n\n## Diagnosis\n\nThis alert fires whenever there's a `severity=\"info\"` alert,\nand stops firing when another alert with severity of `warning` or\n`critical` starts firing on the same namespace.\n\n## Mitigation\n\nThis alert should be routed to a null receiver and configured to inhibit\nalerts with `severity=\"info\"`. Such configuration is available at https://github.com/prometheus-operator/kube-prometheus/blob/main/manifests/alertmanager-secret.yaml",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/general/InfoInhibitor.md"
+  },
+  {
+    "id": "RB-PROM-NodeNetworkInterfaceFlapping",
+    "domain": "network",
+    "title": "Node Network Interface Flapping",
+    "tags": "NodeNetworkInterfaceFlapping 采集失败 监控抓取 目标不可达 丢包 网络 连接",
+    "aliases": [
+      "NodeNetworkInterfaceFlapping"
+    ],
+    "body": "# NodeNetworkInterfaceFlapping\n\n## Meaning\n\nNetwork interface is often changing its status\n\n## Impact\n\nApplications on the node may no longer be able to operate with other services.\nNetwork attached storage performance issues or even data loss.\n\n## Diagnosis\n\nInvestigate networking issues on the node and to connected hardware.\nCheck physical cables, check networking firewall rules and so on.\n\n## Mitigation\n\nCordon and drain node to migrate apps from it.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/general/NodeNetworkInterfaceFlapping.md"
+  },
+  {
+    "id": "RB-PROM-TargetDown",
+    "domain": "monitoring",
+    "title": "TargetDown",
+    "tags": "TargetDown 采集失败 监控抓取 目标不可达",
+    "aliases": [
+      "TargetDown"
+    ],
+    "body": "# TargetDown\n\n## Meaning\n\nThe alert means that one or more prometheus scrape targets are down. It fires when at least 10% of scrape targets in a Service are unreachable.\n\n<details>\n<summary>Full context</summary>\n\nPrometheus works by sending an HTTP GET request to all of its \"targets\" every few seconds. So TargetDown really means that Prometheus just can't access your service, which may or may not mean it's actually down. If your service appears to be running fine, a common cause could be a misconfigured ServiceMonitor (maybe the port or path is incorrect), a misconfigured NetworkPolicy, or Service with incorrect labelSelectors that isn't selecting any Pods.\n\n</details>\n\n## Impact\n\nMetrics from a particular target cannot be scraped as such there is no data for this target in Prometheus and alerting can be hindered.\n\n## Diagnosis\n\n`/targets` page in Prometheus UI can be used to check the scrape error for the particular target.\n\n`up == 0` query can be used to check the trend over time.\n\n## Mitigation\n\nMitigation depends on the error reported by prometheus and there is no generic one.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/general/TargetDown.md"
+  },
+  {
+    "id": "RB-PROM-Watchdog",
+    "domain": "monitoring",
+    "title": "Watchdog",
+    "tags": "Watchdog 采集失败 监控抓取 目标不可达",
+    "aliases": [
+      "Watchdog"
+    ],
+    "body": "# Watchdog\n\n## Meaning\n\nThis is an alert meant to ensure that the entire alerting pipeline is functional.\nThis alert is always firing, therefore it should always be firing in Alertmanager\nand always fire against a receiver.\n\n## Impact\n\nIf not firing then it should alert external systems that this alerting system\nis no longer working.\n\n## Diagnosis\n\nMisconfigured alertmanager, bad credentials, bad endpoint, firewalls..\nCheck alertmanager logs.\n\n## Mitigation\n\nThere are integrations with various notification\nmechanisms that send a notification when this alert is not firing.\nFor example the `DeadMansSnitch` integration in PagerDuty.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/general/Watchdog.md"
+  },
+  {
+    "id": "RB-PROM-KubeStateMetricsListErrors",
+    "domain": "monitoring",
+    "title": "Kube State Metrics List Errors",
+    "tags": "KubeStateMetricsListErrors Kubernetes 状态指标 监控采集",
+    "aliases": [
+      "KubeStateMetricsListErrors"
+    ],
+    "body": "# KubeStateMetricsListErrors\n\n## Meaning\n\nkube-state-metrics is experiencing errors in list operations.\n\n## Impact\n\nUnable to get metrics for certain resources\n\n## Diagnosis\n\nCheck kube-state-metric container logs.\nCheck service account token.\nCheck networking rules and network policies.\n\n## Mitigation\n\nTODO",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kube-state-metrics/KubeStateMetricsListErrors.md"
+  },
+  {
+    "id": "RB-PROM-KubeStateMetricsShardingMismatch",
+    "domain": "monitoring",
+    "title": "Kube State Metrics Sharding Mismatch",
+    "tags": "KubeStateMetricsShardingMismatch Kubernetes 状态指标 监控采集",
+    "aliases": [
+      "KubeStateMetricsShardingMismatch"
+    ],
+    "body": "# KubeStateMetricsShardingMismatch\n\n## Meaning\n\nkube-state-metrics sharding is misconfigured.\n\n## Impact\n\nUnable to get metrics for certain resources.\nSome metrics can be unavailable.\n\n## Diagnosis\n\nCheck kube-state-metric container logs for each shard.\nCheck service account token.\nCheck networking rules and network policies.\n\n## Mitigation\n\nTODO",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kube-state-metrics/KubeStateMetricsShardingMismatch.md"
+  },
+  {
+    "id": "RB-PROM-KubeStateMetricsShardsMissing",
+    "domain": "monitoring",
+    "title": "Kube State Metrics Shards Missing",
+    "tags": "KubeStateMetricsShardsMissing Kubernetes 状态指标 监控采集",
+    "aliases": [
+      "KubeStateMetricsShardsMissing"
+    ],
+    "body": "# KubeStateMetricsShardsMissing\n\n## Meaning\n\nkube-state-metrics shards are missing.\n\n## Impact\n\nUnable to get metrics for certain resources.\nSome metrics can be unavailable.\n\n## Diagnosis\n\nCheck kube-state-metric container logs for each shard.\nCheck if certain pods were forcefully evicted.\nCheck service account token.\nCheck networking rules and network policies.\n\n## Mitigation\n\nTODO",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kube-state-metrics/KubeStateMetricsShardsMissing.md"
+  },
+  {
+    "id": "RB-PROM-KubeStateMetricsWatchErrors",
+    "domain": "monitoring",
+    "title": "Kube State Metric sWatch Errors",
+    "tags": "KubeStateMetricsWatchErrors Kubernetes 状态指标 监控采集",
+    "aliases": [
+      "KubeStateMetricsWatchErrors"
+    ],
+    "body": "# KubeStateMetricsWatchErrors\n\n## Meaning\n\nkube-state-metrics is experiencing errors in watch operations.\n\n## Impact\n\nUnable to get metrics for certain resources\n\n## Diagnosis\n\nCheck kube-state-metric container logs.\nCheck service account token.\nCheck networking rules and network policies.\n\n## Mitigation\n\nTODO",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kube-state-metrics/KubeStateMetricsWatchErrors.md"
+  },
+  {
+    "id": "RB-PROM-CPUThrottlingHigh",
+    "domain": "cpu",
+    "title": "CPU Throttling High",
+    "tags": "CPUThrottlingHigh 容器 Kubernetes 集群 CPU 限流 饱和",
+    "aliases": [
+      "CPUThrottlingHigh"
+    ],
+    "body": "# CPU Throttling High\n\n## Meaning\n\nProcesses experience elevated CPU throttling.\n\n## Impact\n\nThe alert is purely informative and unless there is some other issue with\nthe application, it can be skipped.\n\n## Diagnosis\n\n- Check if application is performing normally\n- Check if CPU resource requests are adjusted accordingly to the app usage\n- Check kernel version in the node\n\n## Mitigation\n\n**Notice**:\nUser shouldn't increase CPU limits unless the application is behaving\nerratically (another alert firing).\n\nFor this particular reason, the alert is inhibited by default in\nkube-prometheus and can be sent only if another alert in the same namespace\nis firing.\n\n**When mixed with other alerts**:\n\nGive specific container in the pod more CPU limits. Requests can stay the same.\n\nIn specific cases kubernetes node has too old kernel which is known to have\nissues with assigning CPU resources to the process [see here](https://github.com/kubernetes/kubernetes/issues/67577)\n\nIn certain scenarios ensure to use CPU Pinning and isolation - in short give\nto the container full CPU cores.\nAlso ensure to update app so that it is aware it runs in cgroups,\nor explicitly set number of CPU it can use, or limit number of threads.\n\nLonger and more detailed info - [PDF from Intel](https://builders.intel.com/docs/networkbuilders/cpu-pin-and-isolation-in-kubernetes-app-note.pdf)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/CPUThrottlingHigh.md"
+  },
+  {
+    "id": "RB-PROM-KubeAPIDown",
+    "domain": "kubernetes",
+    "title": "Kube API Down",
+    "tags": "KubeAPIDown 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeAPIDown"
+    ],
+    "body": "# KubeAPIDown\n\n## Meaning\n\nThe `KubeAPIDown` alert is triggered when all Kubernetes API servers have not\nbeen reachable by the monitoring system for more than 15 minutes.\n\n## Impact\n\nThis is a critical alert. The Kubernetes API is not responding. The\ncluster may partially or fully non-functional.\n\nApplications, which do not use kubernetes API directly, will continue to work. Changing kubernetes resources is not possible.\nin the cluster.\n\nServices using Kubernetes API directly will start to behave erratically.\n\n## Diagnosis\n\nCheck the status of the API server targets in the Prometheus UI.\n\nThen, confirm whether the API is also unresponsive for you:\n\n```shell\n$ kubectl cluster-info\n```\n\nIf you can still reach the API server, there may be a network issue between the\nPrometheus instances and the API server pods. Check the status of the API server\npods.\n\n```shell\n$ kubectl -n kube-system get pods\n$ kubectl -n kube-system logs -l 'component=kube-apiserver'\n```\n\n- Check networking on the node.\n- Check firewall on the node.\n- Investigate kube proxy logs.\n- Investigate NetworkPolicies if prometheus/kubeApi was not filtered out.\n\n\n## Mitigation\n\nIf you can still reach the API server intermittently, you may be able treat this\nlike any other failing deployment. If not, it's possible you may have to refer\nto the disaster recovery documentation.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeAPIDown.md"
+  },
+  {
+    "id": "RB-PROM-KubeAPIErrorBudgetBurn",
+    "domain": "kubernetes",
+    "title": "Kube API Error Budget Burn",
+    "tags": "KubeAPIErrorBudgetBurn 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeAPIErrorBudgetBurn"
+    ],
+    "body": "# KubeAPIErrorBudgetBurn\n\n## Impact\n\nThe overall availability of your Kubernetes cluster isn't guaranteed any more.\nThere may be **too many errors** returned by the APIServer and/or **responses take too long** for guarantee proper reconciliation.\n\n**This is always important; the only deciding factor is how urgent it is at the current rate**\n\n<details>\n<summary>Full context</summary>\n\nThis alert essentially means that a higher-than-expected percentage of the operations kube-apiserver is performing are erroring. Since random errors are inevitable, kube-apiserver has a \"budget\" of errors that it is allowed to make before triggering this alert.\n\nLearn more about Multiple Burn Rate Alerts in the [SRE Workbook Chapter 5](https://sre.google/workbook/alerting-on-slos/#recommended_time_windows_and_burn_rates_f).\n\n</details>\n\n## Critical\n\nFirst check the labels `long` and `short`.\n\n* `long: 1h` and `short: 5m`: less than **~2 days** -- You should fix the problem as soon as possible!\n* `long: 6h` and `short: 30m`: less than **~5 days** -- Track this down now but no immediate fix required.\n\n## Warning\n\nFirst check the labels `long` and `short`.\n\n* `long: 1d` and `short: 2h`: less than **~10 days** -- This is problematic in the long run. You should take a look in the next 24-48 hours.\n* `long: 3d` and `short: 6h`: less than **~30 days** -- (the entire window of the error budget) at this rate. This means that at the end of the next 30 days there won't be any error budget left at this rate. It's fine to leave this over the weekend and have someone take a look in the coming days at working hours.\n\n_Example: If you have a 99% availability target this means that at the end of 30 days you're going to be below 99% at this rate._\n\n## Runbook\n\n1. Take a look at the APIServer Grafana dashboard.\n    1. At the very top check your current availability and how much percent of error budget is left. This should indicate the severity too.\n    1. Do you see an elevated error rate in reads or writes?\n    1. Do you see too many slow requests in reads or writes?\n1. Check the logs for kube-apiserver using the following Loki query: `{component=\"kube-apiserver\"}`\n1. Run debugging queries in Prometheus or Grafana Explore to dig deeper.\n    1. If you don't see anything obvious with the error rates, it might be too many slow requests. [Check the queries below!](#example-queries-for-slow-requests)\n1. Maybe it's some dependency of the APIServer? etcd?\n\n### Example Queries for slow requests\n\nChange the rate window according to your `long` label from the alert.\nMake sure to update the alert threshold too, like `> 0.01` to `> 14.4 * 0.01` for example.\n\n#### Slow Read Requests\n\nIf you don't get any results back then there aren't too many slow requests - that's good.\nIf you get results than you know what type of requests are too slow.\n\nCluster scoped:\n\n```promql\n(\nsum(rate(apiserver_request_duration_seconds_bucket{job=\"apiserver\",le=\"40\",scope=\"cluster\",verb=~\"LIST|GET\"}[3d]))\n-\nsum(rate(apiserver_request_duration_seconds_count{job=\"apiserver\",verb=~\"LIST|GET\"}[3d]))\n)\n/\nsum(rate(apiserver_request_total{job=\"apiserver\",verb=~\"LIST|GET\"}[3d]))\n> 0.01\n```\n\nNamespace scoped:\n\n```promql\n(\nsum(rate(apiserver_request_duration_seconds_bucket{job=\"apiserver\",le=\"5\",scope=\"namespace\",verb=~\"LIST|GET\"}[3d]))\n-\nsum(rate(apiserver_request_duration_seconds_count{job=\"apiserver\",verb=~\"LIST|GET\"}[3d]))\n)\n/\nsum(rate(apiserver_request_total{job=\"apiserver\",verb=~\"LIST|GET\"}[3d]))\n> 0.01\n```\n\nResource scoped:\n\n```promql\n(\nsum(rate(apiserver_request_duration_seconds_bucket{job=\"apiserver\",le=\"1\",scope=~\"resource|\",verb=~\"LIST|GET\"}[3d])) or vector(0)\n-\nsum(rate(apiserver_request_duration_seconds_count{job=\"apiserver\",verb=~\"LIST|GET\"}[3d]))\n)\n/\nsum(rate(apiserver_request_total{job=\"apiserver\",verb=~\"LIST|GET\"}[3d]))\n> 0.01\n```\n\n#### Slow Write Requests\n\n```promql\n(\nsum(rate(apiserver_request_duration_seconds_count{job=\"apiserver\",verb=~\"POST|PUT|PATCH|DELETE\"}[3d]))\n-\nsum(rate(apiserver_request_duration_seconds_bucket{job=\"apiserver\",le=\"1\",verb=~\"POST|PUT|PATCH|DELETE\"}[3d]))\n)\n/\nsum(rate(apiserver_request_total{job=\"apiserver\",verb=~\"POST|PUT|PATCH|DELETE\"}[3d]))\n> 0.01\n```",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeAPIErrorBudgetBurn.md"
+  },
+  {
+    "id": "RB-PROM-KubeAPITerminatedRequests",
+    "domain": "kubernetes",
+    "title": "Kube API Terminated Requests",
+    "tags": "KubeAPITerminatedRequests 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeAPITerminatedRequests"
+    ],
+    "body": "# KubeAPITerminatedRequests\n\n## Meaning\n\nThe apiserver has terminated over 20% of its incoming requests.\n\n## Impact\n\nClient will not be able to interact with the cluster.\nSome in-cluster services this may degrade or make service unavailable.\n\n## Diagnosis\n\nUse the `apiserver_flowcontrol_rejected_requests_total` metric to determine\nwhich flow schema is throttling the traffic to the API Server.\nThe flow schema also provides information on the affected resources and subjects.\n\n## Mitigation\n\nTODO",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeAPITerminatedRequests.md"
+  },
+  {
+    "id": "RB-PROM-KubeAggregatedAPIDown",
+    "domain": "kubernetes",
+    "title": "Kube Aggregated API Down",
+    "tags": "KubeAggregatedAPIDown 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeAggregatedAPIDown"
+    ],
+    "body": "# KubeAggregatedAPIDown\n\n## Meaning\n\nKubernetes aggregated API has reported errors.\nIt has appeared unavailable X times averaged over the past 10m.\n\n## Impact\n\nFrom minor such as inability to see cluster metrics to more severe such as\nunable to use custom metrics to scale or even unable to use cluster.\n\n## Diagnosis\n\n- Check networking on the node.\n- Check firewall on the node.\n- Investigate additional API logs.\n- Investigate NetworkPolicies if kubeApi - additional API was not filtered out.\n- Investigate NetworkPolicies if prometheus/additional api was not filtered out.\n\n## Mitigation\n\nTODO\n\nSee [APIServer aggregation](https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/apiserver-aggregation/)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeAggregatedAPIDown.md"
+  },
+  {
+    "id": "RB-PROM-KubeAggregatedAPIErrors",
+    "domain": "kubernetes",
+    "title": "Kube Aggregated API Errors",
+    "tags": "KubeAggregatedAPIErrors 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeAggregatedAPIErrors"
+    ],
+    "body": "# KubeAggregatedAPIErrors\n\n## Meaning\n\nKubernetes aggregated API has reported errors.\nIt has appeared unavailable over 4 times averaged over the past 10m.\n\n## Impact\n\nFrom minor such as inability to see cluster metrics to more severe such as\nunable to use custom metrics to scale or even unable to use cluster.\n\n## Diagnosis\n\n- Check networking on the node.\n- Check firewall on the node.\n- Investigate additional API logs.\n- Investigate NetworkPolicies if kubeApi - additional API was not filtered out.\n- Investigate NetworkPolicies if prometheus/additional API was not filtered out.\n\n## Mitigation\n\nTODO\n\nSee [APIServer aggregation](https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/apiserver-aggregation/)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeAggregatedAPIErrors.md"
+  },
+  {
+    "id": "RB-PROM-KubeCPUOvercommit",
+    "domain": "cpu",
+    "title": "Kube CPU Overcommit",
+    "tags": "KubeCPUOvercommit 容器 Kubernetes 集群 CPU 限流 饱和",
+    "aliases": [
+      "KubeCPUOvercommit"
+    ],
+    "body": "# KubeCPUOvercommit\n\n## Meaning\n\nCluster has overcommitted CPU resource requests for Pods\nand cannot tolerate node failure.\n\n<details>\n<summary>Full context</summary>\n\nTotal number of CPU requests for pods exceeds cluster capacity.\nIn case of node failure some pods will not fit in the remaining nodes.\n\n</details>\n\n## Impact\n\nThe cluster cannot tolerate node failure. In the event of a node failure, some Pods will be in `Pending` state.\n\n## Diagnosis\n\n- Check if CPU resource requests are adjusted to the app usage\n- Check if some nodes are available and not cordoned\n- Check if cluster-autoscaler has issues with adding new nodes\n\n## Mitigation\n\n- Add more nodes to the cluster - usually it is better to have more smaller\n  nodes, than few bigger.\n\n- Add different node pools with different instance types to avoid problem\n  when using only one instance type in the cloud.\n\n- Use pod priorities to avoid important services from losing performance,\n  see [pod priority and preemption](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/)\n\n- Fine tune settings for special pods used with [cluster-autoscaler](https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/FAQ.md#how-does-cluster-autoscaler-work-with-pod-priority-and-preemption)\n\n- Prepare performance tests for the expected workload, plan cluster capacity\n  accordingly.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeCPUOvercommit.md"
+  },
+  {
+    "id": "RB-PROM-KubeCPUQuotaOvercommit",
+    "domain": "cpu",
+    "title": "Kube CPU Quota Overcommit",
+    "tags": "KubeCPUQuotaOvercommit 容器 Kubernetes 集群 CPU 限流 饱和",
+    "aliases": [
+      "KubeCPUQuotaOvercommit"
+    ],
+    "body": "# KubeCPUQuotaOvercommit\n\n## Meaning\n\nCluster has overcommitted CPU resource requests for Namespaces and cannot tolerate node failure.\n\n## Impact\n\nIn the event of a node failure, some Pods will be in `Pending` state due to a lack of available CPU resources.\n\n## Diagnosis\n\n- Check if CPU resource requests are adjusted to the app usage\n- Check if some nodes are available and not cordoned\n- Check if cluster-autoscaler has issues with adding new nodes\n- Check if the given namespace usage grows in time more than expected\n\n## Mitigation\n\n- Review existing quota for given namespace and adjust it accordingly.\n\n- Add more nodes to the cluster - usually it is better to have more smaller\n  nodes, than few bigger.\n\n- Add different node pools with different instance types to avoid problem\n  when using only one instance type in the cloud.\n\n- Use pod priorities to avoid important services from losing performance,\n  see [pod priority and preemption](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/)\n\n- Fine tune settings for special pods used with [cluster-autoscaler](https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/FAQ.md#how-does-cluster-autoscaler-work-with-pod-priority-and-preemption)\n\n- Prepare performance tests for the expected workload, plan cluster capacity\n  accordingly.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeCPUQuotaOvercommit.md"
+  },
+  {
+    "id": "RB-PROM-KubeClientCertificateExpiration",
+    "domain": "tls",
+    "title": "Kube Client Certificate Expiration",
+    "tags": "KubeClientCertificateExpiration 容器 Kubernetes 集群 证书 TLS 到期",
+    "aliases": [
+      "KubeClientCertificateExpiration"
+    ],
+    "body": "# KubeClientCertificateExpiration\n\n## Meaning\n\nA client certificate used to authenticate to the apiserver is expiring in less than 7 days (warning alert) or 24 hours (critical alert).\n\n## Impact\n\nClient will not be able to interact with the cluster.\nIn cluster services communicating with Kubernetes API may degrade or become unavailable.\n\n## Diagnosis\n\nCheck when certificate was issued and when it expires.\nCheck serviceAccounts and service account tokens.\n\n## Mitigation\n\nUpdate client certificate.\n\nFor in-cluster clients recreate pods.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeClientCertificateExpiration.md"
+  },
+  {
+    "id": "RB-PROM-KubeClientErrors",
+    "domain": "kubernetes",
+    "title": "Kube Client Errors",
+    "tags": "KubeClientErrors 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeClientErrors"
+    ],
+    "body": "# KubeClientErrors\n\n## Meaning\n\nKubernetes API server client is experiencing over 1% error rate in the last 15 minutes.\n\n## Impact\n\nSpecific kubernetes client may malfunction. Service degradation.\n\n## Diagnosis\n\nUsual issues:\n\n- networking errors\n- too low resources to perform given API calls (usually too low CPU/memory requests)\n- wrong api client (old libraries)\n- investigate if the app does not request more data than it really requires\n  from kubernetes API, for example it has too wide permissions and scans for\n  resources in all namespaces.\n\nCheck logs from client side (sometimes app logs).\n\n\n## Mitigation\n\nTODO",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeClientErrors.md"
+  },
+  {
+    "id": "RB-PROM-KubeContainerWaiting",
+    "domain": "kubernetes",
+    "title": "Kube Container Waiting",
+    "tags": "KubeContainerWaiting 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeContainerWaiting"
+    ],
+    "body": "# KubeContainerWaiting\n\n## Meaning\n\nContainer in pod is in Waiting state for too long.\n\n## Impact\n\nService degradation or unavailability.\n\n## Diagnosis\n\n- Check pod events via `kubectl -n $NAMESPACE describe pod $POD`.\n- Check pod logs via `kubectl -n $NAMESPACE logs $POD -c $CONTAINER`\n- Check for missing files such as configmaps/secrets/volumes\n- Check for pod requests, especially special ones such as GPU.\n- Check for node taints and capabilities.\n\n## Mitigation\n\nSee [Container waiting](https://kubernetes.io/docs/tasks/debug-application-cluster/debug-application/#my-pod-stays-waiting)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeContainerWaiting.md"
+  },
+  {
+    "id": "RB-PROM-KubeControllerManagerDown",
+    "domain": "kubernetes",
+    "title": "Kube Controller Manager Down",
+    "tags": "KubeControllerManagerDown 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeControllerManagerDown"
+    ],
+    "body": "# KubeControllerManagerDown\n\n## Meaning\n\nKubeControllerManager has disappeared from Prometheus target discovery.\n\n## Impact\n\nThe cluster is not functional and Kubernetes resources cannot be reconciled.\n\n<details>\n<summary>Full context</summary>\n\nMore about kube-controller-manager function can be found at https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/\n\n</details>\n\n## Diagnosis\n\nTODO\n\n## Mitigation\n\nSee old CoreOS docs in [Web Archive](http://web.archive.org/web/20201026205154/https://coreos.com/tectonic/docs/latest/troubleshooting/controller-recovery.html)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeControllerManagerDown.md"
+  },
+  {
+    "id": "RB-PROM-KubeDaemonSetMisScheduled",
+    "domain": "kubernetes",
+    "title": "Kube DaemonSet MisScheduled",
+    "tags": "KubeDaemonSetMisScheduled 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeDaemonSetMisScheduled"
+    ],
+    "body": "# KubeDaemonSetMisScheduled\n\n## Meaning\n\nA number of pods of daemonset are running where they are not supposed to run.\n\n## Impact\n\nService degradation or unavailability.\nExcessive resource usage where they could be used by other apps.\n\n## Diagnosis\n\nUsually happens when specifying wrong pod nodeSelector/taints/affinities or\nnode (node pools) were tainted and existing pods were not scheduled for eviction.\n\n- Check daemonset status via `kubectl -n $NAMESPACE describe daemonset $NAME`.\n- Check [DaemonSet update strategy](https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/)\n- Check the status of the pods which belong to the replica sets under the deployment.\n- Check pod template parameters such as:\n  - pod priority - maybe it was evicted by other more important pods\n  - affinity rules - maybe due to affinities and not enough nodes it is not\n    possible to schedule pods\n- Check node taints and labels\n- Check logs for [node-feature-discovery](https://kubernetes-sigs.github.io/node-feature-discovery/master/get-started/index.html)\n  and other supporting tools such as gpu-feature-discovery\n\n## Mitigation\n\nUpdate DaemonSet and apply change, delete pods manually.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeDaemonSetMisScheduled.md"
+  },
+  {
+    "id": "RB-PROM-KubeDaemonSetNotScheduled",
+    "domain": "kubernetes",
+    "title": "Kube DaemonSet Not Scheduled",
+    "tags": "KubeDaemonSetNotScheduled 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeDaemonSetNotScheduled"
+    ],
+    "body": "# KubeDaemonSetNotScheduled\n\n## Meaning\n\nA number of pods of daemonset are not scheduled.\n\n## Impact\n\nService degradation or unavailability.\n\n## Diagnosis\n\nUsually happens when specifying wrong pod taints/affinities or lack of\nresources on the nodes.\n\n- Check daemonset status via `kubectl -n $NAMESPACE describe daemonset $NAME`.\n- Check [DaemonSet update strategy](https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/)\n- Check the status of the pods which belong to the replica sets under the deployment.\n- Check pod template parameters such as:\n  - pod priority - maybe it was evicted by other more important pods\n  - resources - maybe it tries to use unavailable resource, such as GPU but\n    there is limited number of nodes with GPU\n  - affinity rules - maybe due to affinities and not enough nodes it is not\n    possible to schedule pods\n- Check if Horizontal Pod Autoscaler (HPA) is not triggered due to untested\n  values (requests values).\n- Check if cluster-autoscaler is able to create new nodes - see its logs or\n  cluster-autoscaler status configmap.\n\n## Mitigation\n\nSet proper priority class for important dameonsets to system-node-critical.\n\nSee [DaemonSet rolling update is stuck](https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/#daemonset-rolling-update-is-stuck)\n\nIn some rare cases you may need to change node affinities or delete pod\nmanually if this is special daemonset which has specific pod priority class\nand is limited to only 1 replica (so it runs on specific node only)\n\nSee [Debugging Pods](https://kubernetes.io/docs/tasks/debug-application-cluster/debug-application/#debugging-pods)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeDaemonSetNotScheduled.md"
+  },
+  {
+    "id": "RB-PROM-KubeDaemonSetRolloutStuck",
+    "domain": "deploy",
+    "title": "Kube DaemonSet Rollout Stuck",
+    "tags": "KubeDaemonSetRolloutStuck 容器 Kubernetes 集群 部署 发布 版本",
+    "aliases": [
+      "KubeDaemonSetRolloutStuck"
+    ],
+    "body": "# KubeDaemonSetRolloutStuck\n\n## Meaning\n\nDaemonSet update is stuck waiting for replaced pod.\n\n\n## Impact\n\nService degradation or unavailability.\n\n## Diagnosis\n\n- Check daemonset status via `kubectl -n $NAMESPACE describe daemonset $NAME`.\n- Check [DaemonSet update strategy](https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/)\n- Check the status of the pods which belong to the replica sets under the deployment.\n- Check pod template parameters such as:\n  - pod priority - maybe it was evicted by other more important pods\n  - resources - maybe it tries to use unavailable resource, such as GPU but\n    there is limited number of nodes with GPU\n  - affinity rules - maybe due to affinities and not enough nodes it is not\n    possible to schedule pods\n  - pod termination grace period - if too long then pods may be for too long\n    in terminating state\n- Check if Horizontal Pod Autoscaler (HPA) is not triggered due to untested\n  values (requests values).\n- Check if cluster-autoscaler is able to create new nodes - see its logs or\n  cluster-autoscaler status configmap.\n\n## Mitigation\n\nSee [DaemonSet rolling update is stuck](https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/#daemonset-rolling-update-is-stuck)\n\nIn some rare cases you may need to change node affinities or delete pod\nmanually if this is special daemonset\nwhich has pod priority class system-cluster-critical and is limited to only\n1 replica (so it runs on specific node only)\n\nSee [Debugging Pods](https://kubernetes.io/docs/tasks/debug-application-cluster/debug-application/#debugging-pods)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeDaemonSetRolloutStuck.md"
+  },
+  {
+    "id": "RB-PROM-KubeDeploymentGenerationMismatch",
+    "domain": "deploy",
+    "title": "Kube Deployment Generation Mismatch",
+    "tags": "KubeDeploymentGenerationMismatch 容器 Kubernetes 集群 部署 发布 版本",
+    "aliases": [
+      "KubeDeploymentGenerationMismatch"
+    ],
+    "body": "# KubeDeploymentGenerationMismatch\n\n## Meaning\n\nDeployment generation mismatch due to possible roll-back.\n\n## Impact\n\nService degradation or unavailability.\n\n## Diagnosis\n\nSee [Kubernetes Docs - Failed Deployment](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#failed-deployment)\n\n- Check out rollout history `kubectl -n $NAMESPACE rollout history deployment $NAME`\n- Check rollout status if it is not paused\n- Check deployment status via `kubectl -n $NAMESPACE describe deployment $NAME`.\n- Check how many replicas are there declared.\n- Investigate if new pods are not crashing.\n- Check the status of the pods which belong to the replica sets under the deployment.\n- Check pod template parameters such as:\n  - pod priority - maybe it was evicted by other more important pods\n  - resources - maybe it tries to use unavailable resource, such as GPU\n    but there is limited number of nodes with GPU\n  - affinity rules - maybe due to affinities and not enough nodes it is\n    not possible to schedule pods\n  - pod termination grace period - if too long then pods may be for too long\n    in terminating state\n- Check if Horizontal Pod Autoscaler (HPA) is not triggered due to untested\n  values (requests values).\n- Check if cluster-autoscaler is able to create new nodes - see its logs or\n  cluster-autoscaler status configmap.\n\n## Mitigation\n\nDepending on the conditions usually adding new nodes solves the issue.\n\nOtherwise probably deployment or HPA definition needs to be fixed.\nIf you can not add nodes then you can change rolling update strategy to `Recreate`.\nSometimes manually deleting pod helps :)\n\nIn rare cases roll back to previous version - see [Kubernetes Docs - Rolling Back](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-back-to-a-previous-revision)\n\nIn extremely rare situations scale oldest ReplicaSets to 0 and delete them.\n\nSee [Debugging Pods](https://kubernetes.io/docs/tasks/debug-application-cluster/debug-application/#debugging-pods)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeDeploymentGenerationMismatch.md"
+  },
+  {
+    "id": "RB-PROM-KubeDeploymentReplicasMismatch",
+    "domain": "kubernetes",
+    "title": "Kube Deployment Replicas Mismatch",
+    "tags": "KubeDeploymentReplicasMismatch 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeDeploymentReplicasMismatch"
+    ],
+    "body": "# KubeDeploymentReplicasMismatch\n\n## Meaning\n\nDeployment has not matched the expected number of replicas.\n\n<details>\n<summary>Full context</summary>\n\nKubernetes Deployment resource does not have number of replicas which were\ndeclared to be in operation.\nFor example deployment is expected to have 3 replicas, but it has less than\nthat for a noticeable period of time.\n\nIn rare occasions there may be more replicas than it should and system did\nnot clean it up.\n</details>\n\n## Impact\n\nService degradation or unavailability.\n\n## Diagnosis\n\n- Check deployment status via `kubectl -n $NAMESPACE describe deployment $NAME`.\n- Check how many replicas are there declared.\n- Check the status of the pods which belong to the replica sets under the deployment.\n- Check pod template parameters such as:\n  - pod priority - maybe it was evicted by other more important pods\n  - resources - maybe it tries to use unavailable resource, such as GPU\n    but there is limited number of nodes with GPU\n  - affinity rules - maybe due to affinities and not enough nodes it is\n    not possible to schedule pods\n  - pod termination grace period - if too long then pods may be for too long\n    in terminating state\n- Check if Horizontal Pod Autoscaler (HPA) is not triggered due to untested\n  values (requests values).\n- Check if cluster-autoscaler is able to create new nodes - see its logs or\n  cluster-autoscaler status configmap.\n\n## Mitigation\n\nDepending on the conditions usually adding new nodes solves the issue.\n\nOtherwise probably deployment or HPA definition needs to be fixed.\n\nSee [Debugging Pods](https://kubernetes.io/docs/tasks/debug-application-cluster/debug-application/#debugging-pods)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeDeploymentReplicasMismatch.md"
+  },
+  {
+    "id": "RB-PROM-KubeHpaMaxedOut",
+    "domain": "kubernetes",
+    "title": "Kube HPA Maxed Out",
+    "tags": "KubeHpaMaxedOut 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeHpaMaxedOut"
+    ],
+    "body": "# KubeHpaMaxedOut\n\n## Meaning\n\nHorizontal Pod Autoscaler has been running at max replicas for longer\nthan 15 minutes.\n\n## Impact\n\nHorizontal Pod Autoscaler won't be able to add new pods and thus scale application.\n**Notice** for some services maximizing HPA is in fact desired.\n\n## Diagnosis\n\nCheck why HPA was unable to scale:\n\n- max replicas too low\n- too low value for requests such as CPU?\n\n## Mitigation\n\nIf using basic metrics like CPU/Memory then ensure to set proper values for\n`requests`.\nFor memory based scaling ensure there are no memory leaks.\nIf using custom metrics then fine-tune how app scales accordingly to it.\n\nUse performance tests to see how the app scales.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeHpaMaxedOut.md"
+  },
+  {
+    "id": "RB-PROM-KubeHpaReplicasMismatch",
+    "domain": "kubernetes",
+    "title": "Kube HPA  Replicas Mismatch",
+    "tags": "KubeHpaReplicasMismatch 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeHpaReplicasMismatch"
+    ],
+    "body": "# KubeHpaReplicasMismatch\n\n## Meaning\n\nHorizontal Pod Autoscaler has not matched the desired number of replicas for\nlonger than 15 minutes.\n\n## Impact\n\nHPA was unable to schedule desired number of pods.\n\n## Diagnosis\n\nCheck why HPA was unable to scale:\n\n- not enough nodes in the cluster\n- hitting resource quotas in the cluster\n- pods evicted due to pod priority\n\n## Mitigation\n\nIn case of cluster-autoscaler you may need to set up preemtive pod pools to\nensure nodes are created on time.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeHpaReplicasMismatch.md"
+  },
+  {
+    "id": "RB-PROM-KubeJobCompletion",
+    "domain": "kubernetes",
+    "title": "Kube Job Completion",
+    "tags": "KubeJobCompletion 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeJobCompletion"
+    ],
+    "body": "# KubeJobCompletion\n\n## Meaning\n\nJob is taking more than 1h to complete.\n\n## Impact\n\n- Long processing of batch jobs.\n- Possible issues with scheduling next Job\n\n## Diagnosis\n\n- Check job via `kubectl -n $NAMESPACE describe jobs $JOB`.\n- Check pod events via `kubectl -n $NAMESPACE describe job $JOB`.\n\n## Mitigation\n\n- Give it more resources so it finishes faster, if applicable.\n- See [Job patterns](https://kubernetes.io/docs/tasks/job/)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeJobCompletion.md"
+  },
+  {
+    "id": "RB-PROM-KubeJobFailed",
+    "domain": "kubernetes",
+    "title": "Kube Job Failed",
+    "tags": "KubeJobFailed 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeJobFailed"
+    ],
+    "body": "# KubeJobFailed\n\n## Meaning\n\nJob failed complete.\n\n## Impact\n\nFailure of processing of a scheduled task.\n\n## Diagnosis\n\n- Check job via `kubectl -n $NAMESPACE describe jobs $JOB`.\n- Check pod events via `kubectl -n $NAMESPACE describe pod $POD_FROM_JOB`.\n- Check pod logs via `kubectl -n $NAMESPACE log pod $POD_FROM_JOB`.\n\n## Mitigation\n\n- See [Debugging Pods](https://kubernetes.io/docs/tasks/debug-application-cluster/debug-application/#debugging-pods)\n- See [Job patterns](https://kubernetes.io/docs/tasks/job/)\n- redesign job so that it is idempotent (can be re-run many times which will\n  always produce the same output even if input differs)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeJobFailed.md"
+  },
+  {
+    "id": "RB-PROM-KubeMemoryOvercommit",
+    "domain": "memory",
+    "title": "Kube Memory Overcommit",
+    "tags": "KubeMemoryOvercommit 容器 Kubernetes 集群 内存 OOM",
+    "aliases": [
+      "KubeMemoryOvercommit"
+    ],
+    "body": "# KubeMemoryOvercommit\n\n## Meaning\n\nCluster has overcommitted Memory resource requests for Pods\nand cannot tolerate node failure.\n\n<details>\n<summary>Full context</summary>\n\nTotal number of Memory requests for pods exceeds cluster capacity.\nIn case of node failure some pods will not fit in the remaining nodes.\n\n</details>\n\n## Impact\n\nThe cluster cannot tolerate node failure. In the event of a node failure,\nsome Pods will be in `Pending` state.\n\n## Diagnosis\n\n- Check if Memory resource requests are adjusted to the app usage\n- Check if some nodes are available and not cordoned\n- Check if cluster-autoscaler has issues with adding new nodes\n\n## Mitigation\n\n- Add more nodes to the cluster - usually it is better to have more smaller\n  nodes, than few bigger.\n\n- Add different node pools with different instance types to avoid problem\n  when using only one instance type in the cloud.\n\n- Use pod priorities to avoid important services from losing performance,\n  see [pod priority and preemption](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/)\n\n- Fine tune settings for special pods used with [cluster-autoscaler](https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/FAQ.md#how-does-cluster-autoscaler-work-with-pod-priority-and-preemption)\n\n- Prepare performance tests for the expected workload, plan cluster capacity\n  accordingly.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeMemoryOvercommit.md"
+  },
+  {
+    "id": "RB-PROM-KubeMemoryQuotaOvercommit",
+    "domain": "memory",
+    "title": "Kube Memory Quota Overcommit",
+    "tags": "KubeMemoryQuotaOvercommit 容器 Kubernetes 集群 内存 OOM",
+    "aliases": [
+      "KubeMemoryQuotaOvercommit"
+    ],
+    "body": "# KubeMemoryQuotaOvercommit\n\n## Meaning\n\nCluster has overcommitted memory resource requests for Namespaces.\n\n## Impact\n\nVarious services degradation or unavailability in case of single node failure.\n\n## Diagnosis\n\n- Check if Memory resource requests are adjusted to the app usage\n- Check if some nodes are available and not cordoned\n- Check if cluster-autoscaler has issues with adding new nodes\n- Check if the given namespace usage grows in time more than expected\n\n## Mitigation\n\n- Review existing quota for given namespace and adjust it accordingly.\n\n- Add more nodes to the cluster - usually it is better to have more smaller\n  nodes, than few bigger.\n\n- Add different node pools with different instance types to avoid problem\n  when using only one instance type in the cloud.\n\n- Use pod priorities to avoid important services from losing performance,\n  see [pod priority and preemption](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/)\n\n- Fine tune settings for special pods used with [cluster-autoscaler](https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/FAQ.md#how-does-cluster-autoscaler-work-with-pod-priority-and-preemption)\n\n- Prepare performance tests for the expected workload, plan cluster capacity\n  accordingly.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeMemoryQuotaOvercommit.md"
+  },
+  {
+    "id": "RB-PROM-KubeNodeNotReady",
+    "domain": "kubernetes",
+    "title": "Kube Node Not Ready",
+    "tags": "KubeNodeNotReady 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeNodeNotReady"
+    ],
+    "body": "# KubeNodeNotReady\n\n## Meaning\n\nKubeNodeNotReady alert is fired when a Kubernetes node is not in `Ready`\nstate for a certain period. In this case, the node is not able to host any new\npods as described [here][KubeNode].\n\n## Impact\n\nThe performance of the cluster deployments is affected, depending on the overall\nworkload and the type of the node.\n\n## Diagnosis\n\nThe notification details should list the node that's not ready. For Example:\n\n```txt\n - alertname = KubeNodeNotReady\n...\n - node = node1.example.com\n...\n```\n\nLogin to the cluster. Check the status of that node:\n\n```shell\n$ kubectl get node $NODE -o yaml\n```\n\nThe output should describe why the node isn't ready (e.g.: timeouts reaching the\nAPI or kubelet).\n\n## Mitigation\n\nOnce, the problem was resolved that prevented node from being replaced,\nthe instance should be terminated.\n\nSee [KubeNode](https://kubernetes.io/docs/concepts/architecture/nodes/#condition)\nSee [node problem detector](https://github.com/kubernetes/node-problem-detector)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeNodeNotReady.md"
+  },
+  {
+    "id": "RB-PROM-KubeNodeReadinessFlapping",
+    "domain": "kubernetes",
+    "title": "Kube Node Readiness Flapping",
+    "tags": "KubeNodeReadinessFlapping 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeNodeReadinessFlapping"
+    ],
+    "body": "# KubeNodeReadinessFlapping\n\n## Meaning\n\nThe readiness status of node  has changed few times in the last 15 minutes.\n\n## Impact\n\nThe performance of the cluster deployments is affected, depending on the overall\nworkload and the type of the node.\n\n## Diagnosis\n\nThe notification details should list the node that's not reachable. For Example:\n\n```txt\n - alertname = KubeNodeUnreachable\n...\n - node = node1.example.com\n...\n```\n\nLogin to the cluster. Check the status of that node:\n\n```shell\n$ kubectl get node $NODE -o yaml\n```\n\nThe output should describe why the node is not reachable.\n\nCommon failure scenarios:\n\n- disruptive software upgrades\n- network patitioning due to hardware failures\n- firewall rules\n- virtual machines suspended due to storage area network problems\n- system crashes / freezes due to software or hardware malfunctions\n\n## Mitigation\n\nIn case of maintenance ensure to [cordon and drain node](https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/).\n\nIn other cases ensure storage and networking redundancy if applicable.\n\nSee [KubeNode](https://kubernetes.io/docs/concepts/architecture/nodes/#condition)\nSee [node problem detector](https://github.com/kubernetes/node-problem-detector)\nSee [Watchdog timer](https://en.wikipedia.org/wiki/Watchdog_timer)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeNodeReadinessFlapping.md"
+  },
+  {
+    "id": "RB-PROM-KubeNodeUnreachable",
+    "domain": "kubernetes",
+    "title": "Kube Node Unreachable",
+    "tags": "KubeNodeUnreachable 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeNodeUnreachable"
+    ],
+    "body": "# KubeNodeUnreachable\n\n## Meaning\n\nKubernetes node is unreachable and some workloads may be rescheduled.\n\n## Impact\n\nThe performance of the cluster deployments is affected, depending on the overall\nworkload and the type of the node.\n\n## Diagnosis\n\nThe notification details should list the node that's not reachable. For Example:\n\n```txt\n - alertname = KubeNodeUnreachable\n...\n - node = node1.example.com\n...\n```\n\nLogin to the cluster. Check the status of that node:\n\n```shell\n$ kubectl get node $NODE -o yaml\n```\n\nThe output should describe why the node is not reachable.\n\nCommon failure scenarios:\n\n- disruptive software upgrades\n- network patitioning due to hardware failures\n- firewall rules\n- virtual machines suspended due to storage area network problems\n- system crashes / freezes due to software or hardware malfunctions\n\n## Mitigation\n\nIn case of maintenance ensure to [cordon and drain node](https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/).\n\nIn other cases ensure storage and networking redundancy if applicable.\n\nSee [KubeNode](https://kubernetes.io/docs/concepts/architecture/nodes/#condition)\nSee [node problem detector](https://github.com/kubernetes/node-problem-detector)\nSee [Watchdog timer](https://en.wikipedia.org/wiki/Watchdog_timer)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeNodeUnreachable.md"
+  },
+  {
+    "id": "RB-PROM-KubePersistentVolumeErrors",
+    "domain": "kubernetes",
+    "title": "Kube Persistent Volume Errors",
+    "tags": "KubePersistentVolumeErrors 容器 Kubernetes 集群",
+    "aliases": [
+      "KubePersistentVolumeErrors"
+    ],
+    "body": "# KubePersistentVolumeErrors\n\n## Meaning\n\nPersistentVolume is having issues with provisioning.\n\n## Impact\n\nVolue may be unavailable or have data erors (corrupted storage).\n\nService degradation, data loss.\n\n## Diagnosis\n\n- Check PV events via `kubectl describe pv $PV`.\n- Check storage provider for logs.\n- Check storage quotas in the cloud.\n\n## Mitigation\n\nIn happy scenario storage is just not provisioned as fast as expected.\nIn worst scenario there is data corruption or data loss. Restore from backup.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubePersistentVolumeErrors.md"
+  },
+  {
+    "id": "RB-PROM-KubePersistentVolumeFillingUp",
+    "domain": "kubernetes",
+    "title": "Kube Persistent Volume Filling Up",
+    "tags": "KubePersistentVolumeFillingUp 容器 Kubernetes 集群",
+    "aliases": [
+      "KubePersistentVolumeFillingUp"
+    ],
+    "body": "# KubePersistentVolumeFillingUp\n\n## Meaning\n\nThere can be various reasons why a volume is filling up.\nThis runbook does not cover application specific reasons, only mitigations\nfor volumes that are legitimately filling.\n\nAs always refer to recommended scenarios for given service.\n\n## Impact\n\nService degradation, switching to read only mode.\n\n## Diagnosis\n\nCheck app usage in time.\nCheck if there are any configurations such as snapshotting, automatic data retention.\n\n## Mitigation\n\n### Data retention\n\nDeleting no longer needed data is the fastest and the cheapest solution.\n\nAsk the service owner if specific old data can be deleted.\nEnable data retention especially for snapshots, if possible.\n\n### Data export\n\nIf data is not needed in the service but needs to be processed later \nthen send it to somewhere else, for example to S3 bucket.\n\n### Data rebalance in the cluster\n\nSome services automatically rebalance data on the cluster when one node\nfills up. \nSome allow to rebalance data across existing nodes, the other may require\nadding new nodes.\nIf this is supported then increase number of replicas and wait for data\nmigration or trigger it manually.\n\nExample services that support this:\n\n- cassandra\n- ceph\n- elasticsearch/opensearch\n- gluster\n- hadoop\n- kafka\n- minio\n\n**Notice**: some services may require special scaling conditions such as\nadding twice more nodes than exist now.\n\n### Direct Volume resizing\n\nIf volume resizing is available, it's easiest to increase the capacity of\nthe volume.\n\nTo check if volume expansion is available, run this with your namespace\nand PVC-name replaced.\n\n```shell\n$ kubectl get storageclass `kubectl -n <my-namespace> get pvc <my-pvc> -ojson | jq -r '.spec.storageClassName'`       \nNAME                 PROVISIONER            RECLAIMPOLICY   VOLUMEBINDINGMODE   ALLOWVOLUMEEXPANSION   AGE\nstandard (default)   kubernetes.io/gce-pd   Delete          Immediate           true                   28d\n```\n\nIn this case `ALLOWVOLUMEEXPANSION` is true, so we can make use of the feature.\n\nTo resize the volume run:\n\n```shell\n$ kubectl -n <my-namespace> edit pvc <my-pvc>\n```\n\nAnd edit `.spec.resources.requests.storage` to the new desired storage size.\nEventually the PVC status will say \"Waiting for user to (re-)start a pod to\nfinish file system resize of volume on node.\"\n\nYou can check this with:\n\n```shell\n$ kubectl -n <my-namespace> get pvc <my-pvc>\n```\n\nOnce the PVC status says to restart the respective pod, run this to restart it\n(this automatically finds the pod that mounts the PVC and deletes it,\nif you know the pod name, you can also just simply delete that pod):\n\n```shell\n$ kubectl -n <my-namespace> delete pod `kubectl -n <my-namespace> get pod -ojson | jq -r '.items[] | select(.spec.volumes[] .persistentVolumeClaim.claimName==\"<my-pvc>\") | .metadata.name'`\n```\n\n### Migrate data to a new, larger volume\n\nWhen resizing is not available and the data is not safe to be deleted,\nthen the only way is to create a larger volume and migrate the data.\n\nTODO\n\n### Purge volume\n\nWhen the data is ephemeral and volume expansion is not available,\nit may be best to purge the volume.\n\n**WARNING/DANGER**: This will permanently delete the data on the volume.\nPerforming these steps is your responsibility.\n\nTODO\n\n### Migrate data to new, larger instance pool in the same cluster\n\nIn very specific scenarios it is better to schedule data migration in the\nsame cluster but to a new instances.\nThis is sometimes hard to accomplish due to the way how certain resources\nare managed in kubernetes.\n\nIn general procedure is like this:\n\n- add new nodes with bigger capacity than existing cluster\n- trigger data migration\n- scale in to 0 old instance pool and after that delete it.\n\n### Migrate data to new, larger cluster\n\nThis is most common scenario, but is much more expensive and may be a bit\ntime consuming.\nAlso sometimes this causes split brain issues when writing.\n\nIn general procedure is like this, this is only a suggestion, though:\n\n- create data snapshot on existing cluster\n- add new cluster with bigger capacity than existing cluster\n- start data restore on new cluster based on the snapshot\n- switch old cluster to read only mode\n- reconfigure networking to point to new cluster\n- trigger data migration from old cluster to new cluster to sync difference\n  between snapshot and latest writes\n- remove old cluster",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubePersistentVolumeFillingUp.md"
+  },
+  {
+    "id": "RB-PROM-KubePodCrashLooping",
+    "domain": "kubernetes",
+    "title": "Kube Pod Crash Looping",
+    "tags": "KubePodCrashLooping 容器 Kubernetes 集群",
+    "aliases": [
+      "KubePodCrashLooping"
+    ],
+    "body": "# KubePodCrashLooping\n\n## Meaning\n\nPod is in CrashLoop which means the app dies or is unresponsive and \nkubernetes tries to restart it automatically.\n\n## Impact\n\nService degradation or unavailability.\nInability to do rolling upgrades.\nCertain apps will not perform required tasks such as data migrations.\n\n## Diagnosis\n\n- Check template via `kubectl -n $NAMESPACE get pod $POD`.\n- Check pod events via `kubectl -n $NAMESPACE describe pod $POD`.\n- Check pod logs via `kubectl -n $NAMESPACE logs $POD -c $CONTAINER`\n- Check pod template parameters such as:\n  - pod priority\n  - resources - maybe it tries to use unavailable resource, such as GPU but\n    there is limited number of nodes with GPU\n  - readiness and liveness probes may be incorrect - wrong port or command,\n    check is failing too fast due to short timeout for response\n\nOther things to check:\n\n- app responding extremely slow due to resource constraints such as memory too\n  low, not enough CPU which is required on start\n- app waits for other services to start, such as database\n- misconfiguration causing app crash on start\n- missing files such as configmaps/secrets/volumes\n- read only filesystem\n- wrong user permissions in container\n- lack of special container capabilities (securityContext)\n- app is executed in different directory than expected\n  (for example WORKDIR from Docerkfile is not used in OpenShift)\n\n## Mitigation\n\nTalk with developers or read documentation about the app, ensure to define\nsane default values to start the app.\n\nSee [Debugging Pods](https://kubernetes.io/docs/tasks/debug-application-cluster/debug-application/#debugging-pods)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubePodCrashLooping.md"
+  },
+  {
+    "id": "RB-PROM-KubePodNotReady",
+    "domain": "kubernetes",
+    "title": "Kube Pod Not Ready",
+    "tags": "KubePodNotReady 容器 Kubernetes 集群",
+    "aliases": [
+      "KubePodNotReady"
+    ],
+    "body": "# KubePodNotReady\n\n## Meaning\n\nPod has been in a non-ready state for more than 15 minutes.\n\nState Running but not ready means readiness probe fails.\nState Pending means pod can not be created for specific namespace and node.\n\n<details>\n<summary>Full context</summary>\n\nPod failed to reach ready state, depending on the readiness/liveness probes.\nSee [pod-lifecycle](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/)\n\n</details>\n\n## Impact\n\nService degradation or unavailability.\nPod not attached to service, thus not getting any traffic.\n\n## Diagnosis\n\n- Check template via `kubectl -n $NAMESPACE get pod $POD`.\n- Check pod events via `kubectl -n $NAMESPACE describe pod $POD`.\n- Check pod logs via `kubectl -n $NAMESPACE logs $POD -c $CONTAINER`\n- Check pod template parameters such as:\n  - pod priority\n  - resources - maybe it tries to use unavailable resource, such as GPU but\n    there is limited number of nodes with GPU\n  - readiness and liveness probes may be incorrect - wrong port or command,\n    check is failing too fast due to short timeout for response\n  - stuck or long running init containers\n\nOther things to check:\n\n- app responding extremely slow due to resource constraints such as memory too\n  low, not enough CPU which is required on start\n- app waits for other services to start, such as database\n- misconfiguration causing app crash on start\n- missing files such as configmaps/secrets/volumes\n- read only filesystem\n- wrong user permissions in container\n- lack of special container capabilities (securityContext)\n- app is executed in different directory than expected\n  (for example WORKDIR from Docerkfile is not used in OpenShift)\n\n## Mitigation\n\nTalk with developers or read documentation about the app, ensure to define\nsane default values to start the app.\n\nSee [Debugging Pods](https://kubernetes.io/docs/tasks/debug-application-cluster/debug-application/#debugging-pods)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubePodNotReady.md"
+  },
+  {
+    "id": "RB-PROM-KubeProxyDown",
+    "domain": "kubernetes",
+    "title": "KubeProxy Down",
+    "tags": "KubeProxyDown 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeProxyDown"
+    ],
+    "body": "# KubeProxyDown\n\n## Meaning\n\nThe `KubeProxyDown` alert is triggered when all Kubernetes Proxy instances have not\nbeen reachable by the monitoring system for more than 15 minutes.\n\n## Impact\n\nkube-proxy is a network proxy that runs on each node in your cluster,\nimplementing part of the Kubernetes Service concept.\n\nkube-proxy maintains network rules on nodes.\nThese network rules allow network communication to your Pods\nfrom network sessions inside or outside of your cluster.\n\nkube-proxy uses the operating system packet filtering layer if\nthere is one and it's available. Otherwise, kube-proxy forwards the traffic\nitself.\n\n## Diagnosis\n\nCheck the status of the `kube-proxy` daemon sets in the `kube-system` namespace.\n\n```console\nkubectl get pods -l k8s-app=kube-proxy -n kube-system\n```\n\nCheck the specific daemon-set for logs with the following command:\n\n```console\nkubectl logs -n kube-system kube-proxy-b9g23\n```\n\n## Mitigation\n\n### AWS EKS\nIf you are running AWS EKS cluster and you find that the `kube-proxy` pods are all running normally, make sure to update the `kube-proxy-config` cm as shown below.\n\n```console\nkubectl edit cm -n kube-system kube-proxy-config\n...\nmetricsBindAddress: 0.0.0.0:10249\n...\n```\nThis setting configures the IP address with port for the metrics server to serve on (set to '0.0.0.0:10249' for all IPv4 interfaces and '[::]:10249' for all IPv6 interfaces). More information on the [documentation page](https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/)\n\nThen just go delete `kube-proxy` pods and new ones will be created automatically.\n\n```console\nkubectl delete pod -l k8s-app=kube-proxy -n kube-system\n```",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeProxyDown.md"
+  },
+  {
+    "id": "RB-PROM-KubeQuotaAlmostFull",
+    "domain": "kubernetes",
+    "title": "Kube Quota Almost Full",
+    "tags": "KubeQuotaAlmostFull 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeQuotaAlmostFull"
+    ],
+    "body": "# KubeQuotaAlmostFull\n\n## Meaning\n\nCluster reaches to the allowed limits for given namespace.\n\n## Impact\n\nIn the future deployments may not be possbile.\n\n## Diagnosis\n\n- Check resource usage for the namespace in given time span\n\n## Mitigation\n\n- Review existing quota for given namespace and adjust it accordingly.\n- Review resources used by the quota and fine tune them.\n- Continue with standard capacity planning procedures.\n- See [Quotas](https://kubernetes.io/docs/concepts/policy/resource-quotas/)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeQuotaAlmostFull.md"
+  },
+  {
+    "id": "RB-PROM-KubeQuotaExceeded",
+    "domain": "kubernetes",
+    "title": "Kube Quota Exceeded",
+    "tags": "KubeQuotaExceeded 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeQuotaExceeded"
+    ],
+    "body": "# KubeQuotaExceeded\n\n## Meaning\n\nCluster reaches to the allowed hard limits for given namespace.\n\n## Impact\n\nInability to create resources in kubernetes.\n\n## Diagnosis\n\n- Check resource usage for the namespace in given time span\n\n## Mitigation\n\n- Review existing quota for given namespace and adjust it accordingly.\n- Review resources used by the quota and fine tune them.\n- Continue with standard capacity planning procedures.\n- See [Quotas](https://kubernetes.io/docs/concepts/policy/resource-quotas/)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeQuotaExceeded.md"
+  },
+  {
+    "id": "RB-PROM-KubeQuotaFullyUsed",
+    "domain": "kubernetes",
+    "title": "Kube Quota Fully Used",
+    "tags": "KubeQuotaFullyUsed 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeQuotaFullyUsed"
+    ],
+    "body": "# KubeQuotaFullyUsed\n\n## Meaning\n\nCluster reached allowed limits for given namespace.\n\n## Impact\n\nNew app installations may not be possible.\n\n## Diagnosis\n\n- Check resource usage for the namespace in given time span\n\n## Mitigation\n\n- Review existing quota for given namespace and adjust it accordingly.\n- Review resources used by the quota and fine tune them.\n- Continue with standard capacity planning procedures.\n- See [Quotas](https://kubernetes.io/docs/concepts/policy/resource-quotas/)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeQuotaFullyUsed.md"
+  },
+  {
+    "id": "RB-PROM-KubeSchedulerDown",
+    "domain": "kubernetes",
+    "title": "Kube Scheduler Down",
+    "tags": "KubeSchedulerDown 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeSchedulerDown"
+    ],
+    "body": "# KubeSchedulerDown\n\n## Meaning\n\nKube Scheduler has disappeared from Prometheus target discovery.\n\n## Impact\n\nThis is a critical alert. The cluster may partially or fully non-functional.\n\n## Diagnosis\n\nTo be added.\n\n## Mitigation\n\nSee old CoreOS docs in [Web Archive](http://web.archive.org/web/20201026205154/https://coreos.com/tectonic/docs/latest/troubleshooting/controller-recovery.html)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeSchedulerDown.md"
+  },
+  {
+    "id": "RB-PROM-KubeStatefulSetGenerationMismatch",
+    "domain": "kubernetes",
+    "title": "Kube StatefulSet Generation Mismatch",
+    "tags": "KubeStatefulSetGenerationMismatch 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeStatefulSetGenerationMismatch"
+    ],
+    "body": "# KubeStatefulSetGenerationMismatch\n\n## Meaning\n\nStatefulSet generation mismatch due to possible roll-back.\n\n## Impact\n\nService degradation or unavailability.\n\n## Diagnosis\n\nSee [Kubernetes Docs - Failed Deployment](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#failed-deployment)\nwhich can be also applied to StatefulSets to some extent\n\n- Check out rollout history `kubectl -n $NAMESPACE rollout history statefulset $NAME`\n- Check rollout status if it is not paused\n- Check deployment status via `kubectl -n $NAMESPACE describe statefulset $NAME`.\n- Check how many replicas are there declared.\n- Investigate if new pods are not crashing.\n- Look at the issues with PersistentVolumes attached to StatefulSets.\n- Check the status of the pods which belong to the replica sets under the deployment.\n- Check pod template parameters such as:\n  - pod priority - maybe it was evicted by other more important pods\n  - resources - maybe it tries to use unavailable resource, such as GPU\n    but there is limited number of nodes with GPU\n  - affinity rules - maybe due to affinities and not enough nodes it is\n    not possible to schedule pods\n  - pod termination grace period - if too long then pods may be for too long\n    in terminating state\n- Check if Horizontal Pod Autoscaler (HPA) is not triggered due to untested\n  values (requests values).\n- Check if cluster-autoscaler is able to create new nodes - see its logs or\n  cluster-autoscaler status configmap.\n\n## Mitigation\n\nStatefulsets are quite specific, and usually have special scripts on pod termination.\nSee if there are special commands executed such as data migration, which may significantly slow down the progress.\n\nIn case of scale out usually adding new nodes solves the issue.\n\nOtherwise probably statefulset definition needs to be fixed.\n\nIn rare cases roll back to previous version - see [Kubernetes Docs - Rolling Back](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#rolling-updates)\n\nIn extremely rare situations it may be better to delete problematic pods.\n\nSee [Debugging Pods](https://kubernetes.io/docs/tasks/debug-application-cluster/debug-application/#debugging-pods)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeStatefulSetGenerationMismatch.md"
+  },
+  {
+    "id": "RB-PROM-KubeStatefulSetReplicasMismatch",
+    "domain": "kubernetes",
+    "title": "Kube StatefulSet Replicas Mismatch",
+    "tags": "KubeStatefulSetReplicasMismatch 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeStatefulSetReplicasMismatch"
+    ],
+    "body": "# KubeStatefulSetReplicasMismatch\n\n## Meaning\n\nStatefulSet has not matched the expected number of replicas.\n\n<details>\n<summary>Full context</summary>\n\nKubernetes StatefulSet resource does not have number of replicas which were\ndeclared to be in operation.\nFor example statefulset is expected to have 3 replicas, but it has less than\nthat for a noticeable period of time.\n\nIn rare occasions there may be more replicas than it should and system did not\nclean it up.\n</details>\n\n## Impact\n\nService degradation or unavailability.\n\n## Diagnosis\n\n- Check statefulset via `kubectl -n $NAMESPACE describe statefulset $NAME`.\n- Check how many replicas are there declared.\n- Check the status of the pods which belong to the replica sets under the\n  statefulset.\n- Check pod template parameters such as:\n  - pod priority - maybe it was evicted by other more importand pods\n  - resources - maybe it tries to use unavailabe resource, such as GPU but\n    there is limited number of nodes with GPU\n  - affinity rules - maybe due to affinities and not enough nodes it is\n    not possible to schedule pods\n  - pod termination grace period - if too long then pods may be for too long\n    in terminating state\n- Check if there are issues with attaching disks to statefulset - for example\n  disk was in Zone A, but pod is scheduled in Zone B.\n- Check if Horizontal Pod Autoscaler (HPA) is not triggered due to untested\n  values (requests values).\n- Check if cluster-autoscaler is able to create new nodes - see its logs or\n  cluster-autoscaler status configmap.\n\n## Mitigation\n\nDepending on the conditions usually adding new nodes solves the issue.\n\nSet proper affinity rules to schedule pods in the same zone to avoid issues\nwith volumes.\n\nSee [Debugging Pods](https://kubernetes.io/docs/tasks/debug-application-cluster/debug-application/#debugging-pods)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeStatefulSetReplicasMismatch.md"
+  },
+  {
+    "id": "RB-PROM-KubeStatefulSetUpdateNotRolledOut",
+    "domain": "kubernetes",
+    "title": "Kube StatefulSet Update Not RolledOut",
+    "tags": "KubeStatefulSetUpdateNotRolledOut 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeStatefulSetUpdateNotRolledOut"
+    ],
+    "body": "# KubeStatefulSetUpdateNotRolledOut\n\n## Meaning\n\nStatefulSet update has not been rolled out.\n\n## Impact\n\nService degradation or unavailability.\n\n## Diagnosis\n\n- Check statefulset via `kubectl -n $NAMESPACE describe statefulset $NAME`.\n- Check if statefuls update was not paused manually (see status)\n- Check how many replicas are there declared.\n- Check the status of the pods which belong to the replica sets under the\n  statefulset.\n- Check pod template parameters such as:\n  - pod priority - maybe it was evicted by other more importand pods\n  - resources - maybe it tries to use unavailabe resource, such as GPU but\n    there is limited number of nodes with GPU\n  - affinity rules - maybe due to affinities and not enough nodes it is\n    not possible to schedule pods\n  - pod termination grace period - if too long then pods may be for too long\n    in terminating state\n- Check if there are issues with attaching disks to statefulset - for example\n  disk was in Zone A, but pod is scheduled in Zone B.\n- Check if Horizontal Pod Autoscaler (HPA) is not triggered due to untested\n  values (requests values).\n- Check if cluster-autoscaler is able to create new nodes - see its logs or\n  cluster-autoscaler status configmap.\n\n## Mitigation\n\nTODO\n\nSee [Debugging Pods](https://kubernetes.io/docs/tasks/debug-application-cluster/debug-application/#debugging-pods)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeStatefulSetUpdateNotRolledOut.md"
+  },
+  {
+    "id": "RB-PROM-KubeVersionMismatch",
+    "domain": "kubernetes",
+    "title": "Kube Version Mismatch",
+    "tags": "KubeVersionMismatch 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeVersionMismatch"
+    ],
+    "body": "# KubeVersionMismatch\n\n## Meaning\n\nDifferent semantic versions of Kubernetes components running.\nUsually happens during kubernetes cluster upgrade process.\n\n<details>\n<summary>Full context</summary>\n\nKubernetes control plane nodes or worker nodes use different versions.\nThis usually happens when kubernetes cluster is upgraded between minor and\nmajor version.\n\n</details>\n\n## Impact\n\nIncompatible API versions between kubernetes components may have very\nbroad range of issues, influencing single containers, through app stability,\nending at whole cluster stability.\n\n## Diagnosis\n\n- Check existing kubernetes versions via `kubectl get nodes` and see\n  VERSION column\n- Check if there is ongoing kubernetes upgrade - especially in managed services\n  in the cloud\n\n## Mitigation\n\n- Drain affected nodes, then upgrade or replace them with newer ones,\n  see [Safely drain node](https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/)\n\n- Ensure to set proper control plane version and node pool versions when\n  creating clusters.\n- Ensure auto cluster updates for control plane and node pools.\n- Set proper maintenance windows for the clusters.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeVersionMismatch.md"
+  },
+  {
+    "id": "RB-PROM-KubeletClientCertificateExpiration",
+    "domain": "tls",
+    "title": "Kubelet Client Certificate Expiration",
+    "tags": "KubeletClientCertificateExpiration 容器 Kubernetes 集群 证书 TLS 到期",
+    "aliases": [
+      "KubeletClientCertificateExpiration"
+    ],
+    "body": "# KubeletClientCertificateExpiration\n\n## Meaning\n\nClient certificate for Kubelet on node expires soon or already expired.\n\n## Impact\n\nNode will not be able to be used within the cluster.\n\n## Diagnosis\n\nCheck when certificate was issued and when it expires.\n\n## Mitigation\n\nUpdate certificates in the cluster control nodes and the worker nodes.\nRefer to the documentation of the tool used to create cluster.\n\nAnother option is to delete node if it affects only one,\n\nIn extreme situations recreate cluster.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeletClientCertificateExpiration.md"
+  },
+  {
+    "id": "RB-PROM-KubeletClientCertificateRenewalErrors",
+    "domain": "tls",
+    "title": "Kubelet Client Certificate Renewal Errors",
+    "tags": "KubeletClientCertificateRenewalErrors 容器 Kubernetes 集群 证书 TLS 到期",
+    "aliases": [
+      "KubeletClientCertificateRenewalErrors"
+    ],
+    "body": "# KubeletClientCertificateRenewalErrors\n\n## Meaning\n\nKubelet on node  has failed to renew its client certificate\n(XX errors in the last 15 minutes)\n\n## Impact\n\nNode will not be able to be used within the cluster.\n\n## Diagnosis\n\nCheck when certificate was issued and when it expires.\n\n## Mitigation\n\nUpdate certificates in the cluster control nodes and the worker nodes.\nRefer to the documentation of the tool used to create cluster.\n\nAnother option is to delete node if it affects only one,\n\nIn extreme situations recreate cluster.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeletClientCertificateRenewalErrors.md"
+  },
+  {
+    "id": "RB-PROM-KubeletDown",
+    "domain": "kubernetes",
+    "title": "Kubelet Down",
+    "tags": "KubeletDown 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeletDown"
+    ],
+    "body": "# KubeletDown\n\n## Meaning\n\nThis alert is triggered when the monitoring system has not been able to reach\nany of the cluster's Kubelets for more than 15 minutes.\n\n## Impact\n\nThis alert represents a critical threat to the cluster's stability. Excluding\nthe possibility of a network issue preventing the monitoring system from\nscraping Kubelet metrics, multiple nodes in the cluster are likely unable to\nrespond to configuration changes for pods and other resources, and some\ndebugging tools are likely not functional, e.g. `kubectl exec` and `kubectl logs`.\n\n## Diagnosis\n\nCheck the status of nodes and for recent events on `Node` objects, or for recent\nevents in general:\n\n```shell\n$ kubectl get nodes\n$ kubectl describe node $NODE_NAME\n$ kubectl get events --field-selector 'involvedObject.kind=Node'\n$ kubectl get events\n```\n\nIf you have SSH access to the nodes, access the logs for the Kubelet directly:\n\n```shell\n$ journalctl -b -f -u kubelet.service\n```\n\n## Mitigation\n\nThe mitigation depends on what is causing the Kubelets to become\nunresponsive. Check for wide-spread networking issues, or node level\nconfiguration issues.\n\nSee [Kubernetes Docs - kubelet](https://kubernetes.io/docs/reference/command-line-tools-reference/kubelet/)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeletDown.md"
+  },
+  {
+    "id": "RB-PROM-KubeletPlegDurationHigh",
+    "domain": "kubernetes",
+    "title": "Kubelet Pod Lifecycle Event Generator Duration High",
+    "tags": "KubeletPlegDurationHigh 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeletPlegDurationHigh"
+    ],
+    "body": "# KubeletPlegDurationHigh\n\n## Meaning\n\nThe Kubelet Pod Lifecycle Event Generator has a 99th percentile duration of\nXX seconds on node.\n\n## Impact\n\nTODO\n\n## Diagnosis\n\nTODO\n\n## Mitigation\n\nTODO",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeletPlegDurationHigh.md"
+  },
+  {
+    "id": "RB-PROM-KubeletPodStartUpLatencyHigh",
+    "domain": "kubernetes",
+    "title": "Kubelet Pod Start Up Latency High",
+    "tags": "KubeletPodStartUpLatencyHigh 容器 Kubernetes 集群",
+    "aliases": [
+      "KubeletPodStartUpLatencyHigh"
+    ],
+    "body": "# KubeletPodStartUpLatencyHigh\n\n## Meaning\n\nKubelet Pod startup 99th percentile latency is XX seconds on node.\n\n## Impact\n\nSlow pod starts.\n\n## Diagnosis\n\nUsually exhaused IOPS for node storage.\n\n## Mitigation\n\n[Cordon and drain node](https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/) and delete it.\nIf issue persists look into the node logs.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeletPodStartUpLatencyHigh.md"
+  },
+  {
+    "id": "RB-PROM-KubeletServerCertificateExpiration",
+    "domain": "tls",
+    "title": "Kubelet Server Certificate Expiration",
+    "tags": "KubeletServerCertificateExpiration 容器 Kubernetes 集群 证书 TLS 到期",
+    "aliases": [
+      "KubeletServerCertificateExpiration"
+    ],
+    "body": "# KubeletServerCertificateExpiration\n\n## Meaning\n\nServer certificate for Kubelet on node expires soon or already expired.\n\n## Impact\n\n**Critical** - Cluster will be in inoperable state.\n\n## Diagnosis\n\nCheck when certificate was issued and when it expires.\n\n## Mitigation\n\nUpdate certificates in the cluster control nodes and the worker nodes.\nRefer to the documentation of the tool used to create cluster.\n\nAnother option is to delete node if it affects only one,\n\nIn extreme situations recreate cluster.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeletServerCertificateExpiration.md"
+  },
+  {
+    "id": "RB-PROM-KubeletServerCertificateRenewalErrors",
+    "domain": "tls",
+    "title": "Kubelet Server Certificate Renewal Errors",
+    "tags": "KubeletServerCertificateRenewalErrors 容器 Kubernetes 集群 证书 TLS 到期",
+    "aliases": [
+      "KubeletServerCertificateRenewalErrors"
+    ],
+    "body": "# KubeletServerCertificateRenewalErrors\n\n## Meaning\n\nKubelet on node  has failed to renew its server certificate\n(XX errors in the last 5 minutes)\n\n## Impact\n\n**Critical** - Cluster will be in inoperable state.\n\n## Diagnosis\n\nCheck when certificate was issued and when it expires.\n\n## Mitigation\n\nUpdate certificates in the cluster control nodes and the worker nodes.\nRefer to the documentation of the tool used to create cluster.\n\nAnother option is to delete node if it affects only one,\n\nIn extreme situations recreate cluster.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeletServerCertificateRenewalErrors.md"
+  },
+  {
+    "id": "RB-PROM-KubeletTooManyPods",
+    "domain": "memory",
+    "title": "Kubelet Too Many Pods",
+    "tags": "KubeletTooManyPods 容器 Kubernetes 集群 内存 OOM",
+    "aliases": [
+      "KubeletTooManyPods"
+    ],
+    "body": "# KubeletTooManyPods\n\n## Meaning\n\nThe alert fires when a specific node is running >95% of its capacity of pods\n(110 by default).\n\n<details>\n<summary>Full context</summary>\n\nKubelets have a configuration that limits how many Pods they can run.\nThe default value of this is 110 Pods per Kubelet, but it is configurable\n(and this alert takes that configuration into account with the\n`kube_node_status_capacity_pods` metric).\n\n</details>\n\n## Impact\n\nRunning many pods (more than 110) on a single node places a strain on the\nContainer Runtime Interface (CRI), Container Network Interface (CNI),\nand the operating system itself. Approaching that limit may affect performance\nand availability of that node.\n\n## Diagnosis\n\nCheck the number of pods on a given node by running:\n\n```shell\nkubectl get pods --all-namespaces --field-selector spec.nodeName=<node>\n```\n\n## Mitigation\n\nSince Kubernetes only officially supports [110 pods per node](https://kubernetes.io/docs/setup/best-practices/cluster-large/),\nyou should preferably move pods onto other nodes or expand your cluster with more worker nodes.\n\nIf you're certain the node can handle more pods, you can raise the max pods\nper node limit by changing `maxPods` in your [KubeletConfiguration](https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/)\n(for kubeadm-based clusters) or changing the setting in your cloud provider's\ndashboard (if supported).",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/kubernetes/KubeletTooManyPods.md"
+  },
+  {
+    "id": "RB-PROM-NodeClockNotSynchronising",
+    "domain": "availability",
+    "title": "Node Clock Not Synchronising",
+    "tags": "NodeClockNotSynchronising 主机 节点 Linux",
+    "aliases": [
+      "NodeClockNotSynchronising"
+    ],
+    "body": "# NodeClockNotSynchronising\n\n## Meaning\n\nClock not synchronising.\n\n## Impact\n\nTime is not automatically synchronizing on the node. This can cause issues with handling TLS as well as problems with other time-sensitive applications.\n\n## Diagnosis\n\nTODO\n\n## Mitigation\n\nSee [Node Clok Skew Detected]({{< ref \"./NodeClockSkewDetected.md\" >}}) for mitigation steps.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/node/NodeClockNotSynchronising.md"
+  },
+  {
+    "id": "RB-PROM-NodeClockSkewDetected",
+    "domain": "availability",
+    "title": "Node Clock Skew Detected",
+    "tags": "NodeClockSkewDetected 主机 节点 Linux",
+    "aliases": [
+      "NodeClockSkewDetected"
+    ],
+    "body": "# NodeClockSkewDetected\n\n## Meaning\n\nClock skew detected.\n\n## Impact\n\nTime is skewed on the node. This can cause issues with handling TLS as well as problems with other time-sensitive applications.\n\n## Diagnosis\n\nTODO\n\n## Mitigation\n\nEnsure time synchronization service is running.\nSet proper time servers.\nEsure to sync time on server start, especially when using\nlow power mode or hibernation.\n\nSome resource consuming process can cause issues on given hardware,\nso move it to different servers.\n\nOn physical servers check if on-board battery requires replacement.\nCheck for hardware errors.\nCheck for firmware updates.\nEnsure to use newer hardware (like server mainboard and so on).",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/node/NodeClockSkewDetected.md"
+  },
+  {
+    "id": "RB-PROM-NodeFileDescriptorLimit",
+    "domain": "availability",
+    "title": "Node File Descriptor Limit",
+    "tags": "NodeFileDescriptorLimit 主机 节点 Linux",
+    "aliases": [
+      "NodeFileDescriptorLimit"
+    ],
+    "body": "# NodeFileDescriptorLimit\n\n## Meaning\n\nThis alert is triggered when a node's kernel is found to be running out of\navailable file descriptors -- a `warning` level alert at greater than 70% usage\nand a `critical` level alert at greater than 90% usage.\n\n## Impact\n\nApplications on the node may no longer be able to open and operate on\nfiles. This is likely to have severe consequences for anything scheduled on this\nnode.\n\n## Diagnosis\n\nYou can open a shell on the node and use the standard Linux utilities to\ndiagnose the issue:\n\n```shell\n$ NODE_NAME='<value of instance label from alert>'\n\n$ oc debug \"node/$NODE_NAME\"\n# sysctl -a | grep 'fs.file-'\nfs.file-max = 1597016\nfs.file-nr = 7104       0       1597016\n# lsof -n\n```\n\n## Mitigation\n\nReduce the number of files opened simultaneously by either adjusting application\nconfiguration or by moving some applications to other nodes.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/node/NodeFileDescriptorLimit.md"
+  },
+  {
+    "id": "RB-PROM-NodeFilesystemAlmostOutOfFiles",
+    "domain": "storage",
+    "title": "Node Filesystem Almost Out Of Files",
+    "tags": "NodeFilesystemAlmostOutOfFiles 主机 节点 Linux 磁盘 文件系统 inode 存储",
+    "aliases": [
+      "NodeFilesystemAlmostOutOfFiles"
+    ],
+    "body": "# NodeFilesystemAlmostOutOfFiles\n\n## Meaning\n\nThis alert is similar to the NodeFilesystemSpaceFillingUp alert, but rather\nthan being based on a prediction that a filesystem will run out of inodes in a\ncertain amount of time, it uses simple static thresholds. The alert will fire as\nat a `warning` level at 5% of available inodes left, and at a `critical` level\nwith 3% of available inodes left.\n\n## Impact\n\nA node's filesystem becoming full can have a far reaching impact, as it may\ncause any or all of the applications scheduled to that node to experience\nanything from performance degradation to full inoperability. Depending on the\nnode and filesystem involved, this could pose a critical threat to the stability\nof the cluster.\n\n## Diagnosis\n\n\n## Mitigation\n\nSee [Node Filesystem FilesFilling Up]({{< ref \"./NodeFilesystemFilesFillingUp.md\" >}})",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/node/NodeFilesystemAlmostOutOfFiles.md"
+  },
+  {
+    "id": "RB-PROM-NodeFilesystemAlmostOutOfSpace",
+    "domain": "storage",
+    "title": "Node Filesystem Almost Out Of Space",
+    "tags": "NodeFilesystemAlmostOutOfSpace 主机 节点 Linux 磁盘 文件系统 inode 存储",
+    "aliases": [
+      "NodeFilesystemAlmostOutOfSpace"
+    ],
+    "body": "# NodeFilesystemAlmostOutOfSpace\n\n## Meaning\n\nThis alert is similar to the NodeFilesystemSpaceFillingUp alert, but rather\nthan being based on a prediction that a filesystem will become full in a certain\namount of time, it uses simple static thresholds. The alert will fire as at a\n`warning` level at 5% space left, and at a `critical` level with 3% space left.\n\n## Impact\n\nA node's filesystem becoming full can have a far reaching impact, as it may\ncause any or all of the applications scheduled to that node to experience\nanything from performance degradation to full inoperability. Depending on the\nnode and filesystem involved, this could pose a critical threat to the stability\nof the cluster.\n\n## Diagnosis\n\n## Mitigation\n\nSee [Node Filesystem FilesFilling Up]({{< ref \"./NodeFilesystemFilesFillingUp.md\" >}})",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/node/NodeFilesystemAlmostOutOfSpace.md"
+  },
+  {
+    "id": "RB-PROM-NodeFilesystemFilesFillingUp",
+    "domain": "storage",
+    "title": "Node Filesystem Files Filling Up",
+    "tags": "NodeFilesystemFilesFillingUp 主机 节点 Linux 磁盘 文件系统 inode 存储",
+    "aliases": [
+      "NodeFilesystemFilesFillingUp"
+    ],
+    "body": "# NodeFilesystemFilesFillingUp\n\n## Meaning\n\nThis alert is similar to the NodeFilesystemSpaceFillingUp alert, but\npredicts the filesystem will run out of inodes rather than bytes of storage\nspace. The alert fires at a `critical` level when the filesystem is predicted to\nrun out of available inodes within four hours.\n\n## Impact\n\nA node's filesystem becoming full can have a far reaching impact, as it may\ncause any or all of the applications scheduled to that node to experience\nanything from performance degradation to full inoperability. Depending on the\nnode and filesystem involved, this could pose a critical threat to the stability\nof the cluster.\n\n## Diagnosis\n\nNote the `instance` and `mountpoint` labels from the alert. You can graph the\nusage history of this filesystem with the following query in the OpenShift web\nconsole:\n\n```promql\nnode_filesystem_files_free{\n  instance=\"<value of instance label from alert>\",\n  mountpoint=\"<value of mountpoint label from alert>\"\n}\n```\n\nYou can also open a debug session on the node and use the standard Linux\nutilities to locate the source of the usage:\n\n```shell\n$ MOUNT_POINT='<value of mountpoint label from alert>'\n$ NODE_NAME='<value of instance label from alert>'\n\n$ oc debug \"node/$NODE_NAME\"\n$ df -hi \"/host/$MOUNT_POINT\"\n```\n\nNote that in many cases a filesystem running out of inodes will still have\navailable storage. Running out of inodes is often caused by many many small\nfiles being created by an application.\n\n## Mitigation\n\nThe number of inodes allocated to a filesystem is usually based on the storage\nsize. You may be able to solve the problem, or buy time, by increasing size of\nthe storage volume. Otherwise, determine the application that is creating large\nnumbers of files and adjust its configuration or provide it dedicated storage.\n\nSee [Node Filesystem FilesFilling Up]({{< ref \"./NodeFilesystemFilesFillingUp.md\" >}}) for additional mitigation steps.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/node/NodeFilesystemFilesFillingUp.md"
+  },
+  {
+    "id": "RB-PROM-NodeFilesystemSpaceFillingUp",
+    "domain": "storage",
+    "title": "Node Filesystem Space Filling Up",
+    "tags": "NodeFilesystemSpaceFillingUp 主机 节点 Linux 磁盘 文件系统 inode 存储",
+    "aliases": [
+      "NodeFilesystemSpaceFillingUp"
+    ],
+    "body": "# NodeFilesystemSpaceFillingUp\n\n## Meaning\n\nThis alert is based on an extrapolation of the space used in a file system. It\nfires if both the current usage is above a certain threshold _and_ the\nextrapolation predicts to run out of space in a certain time. This is a\nwarning-level alert if that time is less than 24h. It's a critical alert if that\ntime is less than 4h.\n\n<details>\n<summary>Full context</summary>\n\nThe filesystem on Kubernetes nodes mainly consists of the operating system,\n[container ephemeral storage][1], container images, and container logs.\nSince Kubelet automatically handles [cleaning up old logs][2] and\n[deleting unused images][3], container ephemeral storage is a common cause of\nthis alert. Although this alert may be triggered before Kubelet's garbage\ncollection kicks in.\n\n</details>\n\n## Impact\n\nA filesystem running full is very bad for any process in need to write to the\nfilesystem. But even before a filesystem runs full, performance is usually\ndegrading.\n\n## Diagnosis\n\nStudy the recent trends of filesystem usage on a dashboard. Sometimes a periodic\npattern of writing and cleaning up can trick the linear prediction into a false\nalert. Use the usual OS tools to investigate what directories are the worst\nand/or recent offenders. Is this some irregular condition, e.g. a process fails\nto clean up behind itself or is this organic growth? If monitoring is enabled,\nthe following metric can be watched in PromQL.\n\n```promql\nnode_filesystem_free_bytes\n```\n\nCheck the alert's `mountpoint` label.\n\n## Mitigation\n\nFor the case that the `mountpoint` label is `/`, `/sysroot` or `/var`; then\nremoving unused images solves that issue:\n\nDebug the node by accessing the node filesystem:\n\n```shell\n$ NODE_NAME=<instance label from alert>\n$ kubectl -n default debug node/$NODE_NAME\n$ chroot /host\n```\n\nRemove dangling images:\n\n```shell\n# TODO: Command needed\n```\n\nRemove unused images:\n\n```shell\n# TODO: Command needed\n```\n\nExit debug:\n\n```shell\n$ exit\n$ exit\n```\n\n- [1](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#local-ephemeral-storage)\n- [2](https://kubernetes.io/docs/concepts/cluster-administration/logging/)\n- [3](https://kubernetes.io/docs/concepts/architecture/garbage-collection/#containers-images)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/node/NodeFilesystemSpaceFillingUp.md"
+  },
+  {
+    "id": "RB-PROM-NodeHighNumberConntrackEntriesUsed",
+    "domain": "network",
+    "title": "Node High Number Conntrack Entries Used",
+    "tags": "NodeHighNumberConntrackEntriesUsed 主机 节点 Linux 丢包 网络 连接",
+    "aliases": [
+      "NodeHighNumberConntrackEntriesUsed"
+    ],
+    "body": "# NodeHighNumberConntrackEntriesUsed\n\n## Meaning\n\nNumber of conntrack are getting close to the limit.\n\n## Impact\n\nWhen reached the limit then some connections will be dropped, degrading service quality.\n\n## Diagnosis\n\nCheck current conntrack value on the node.\nCheck which apps are generating a lot of connections.\n\n## Mitigation\n\nMigrate some pods to another nodes.\nBump conntrack limit directly on the node, remembering to make it persistent across node reboots.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/node/NodeHighNumberConntrackEntriesUsed.md"
+  },
+  {
+    "id": "RB-PROM-NodeNetworkReceiveErrs",
+    "domain": "network",
+    "title": "Node Network Receive Errors",
+    "tags": "NodeNetworkReceiveErrs 主机 节点 Linux 丢包 网络 连接",
+    "aliases": [
+      "NodeNetworkReceiveErrs"
+    ],
+    "body": "# NodeNetworkReceiveErrs\n\n## Meaning\n\nNetwork interface is reporting many receive errors.\n\n## Impact\n\nApplications on the node may no longer be able to operate with other services.\nNetwork attached storage performance issues or even data loss.\n\n## Diagnosis\n\nInvestigate networking issues on the node and to connected hardware.\nCheck physical cables, check networking firewall rules and so on.\n\n## Mitigation\n\nIn general mitigation landscape is quite vast, some suggestions:\n\n- Ensure some node capacity is left unallocated (cpu/memory) for handling\nnetworking.\n- [Increase TX queue length](https://access.redhat.com/documentation/en-us/red_hat_openstack_platform/13/html/ovs-dpdk_end_to_end_troubleshooting_guide/high_packet_loss_in_the_tx_queue_of_the_instance_s_tap_interface)\n- Spread services to other nodes/pods.\n- Replace physical cables, change ports.\n- Look into introducting Quality of Service or other\n[TCP congestion avoidance algorithms](https://en.wikipedia.org/wiki/TCP_congestion_control)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/node/NodeNetworkReceiveErrs.md"
+  },
+  {
+    "id": "RB-PROM-NodeNetworkTransmitErrs",
+    "domain": "network",
+    "title": "Node Network Transmit Errors",
+    "tags": "NodeNetworkTransmitErrs 主机 节点 Linux 丢包 网络 连接",
+    "aliases": [
+      "NodeNetworkTransmitErrs"
+    ],
+    "body": "# NodeNetworkTransmitErrs\n\n## Meaning\n\nNetwork interface is reporting many transmit errors.\n\n## Impact\n\nApplications on the node may no longer be able to operate with other services.\nNetwork attached storage performance issues or even data loss.\n\n## Diagnosis\n\nInvestigate networking issues on the node and to connected hardware.\nCheck network interface saturation.\nCheck CPU usage saturation.\nCheck physical cables, check networking firewall rules and so on.\n\n## Mitigation\n\nIn general mitigation landscape is quite vast, some suggestions:\n\n- Ensure some node capacity is left unallocated (cpu/memory) for handling\nnetworking.\n- [Increase TX queue length](https://access.redhat.com/documentation/en-us/red_hat_openstack_platform/13/html/ovs-dpdk_end_to_end_troubleshooting_guide/high_packet_loss_in_the_tx_queue_of_the_instance_s_tap_interface)\n- Spread services to other nodes/pods.\n- Replace physical cables, change ports.\n- Look into introducting Quality of Service or other\n[TCP congestion avoidance algorithms](https://en.wikipedia.org/wiki/TCP_congestion_control)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/node/NodeNetworkTransmitErrs.md"
+  },
+  {
+    "id": "RB-PROM-NodeRAIDDegraded",
+    "domain": "storage",
+    "title": "Node RAID Degraded",
+    "tags": "NodeRAIDDegraded 主机 节点 Linux 磁盘 文件系统 inode 存储",
+    "aliases": [
+      "NodeRAIDDegraded"
+    ],
+    "body": "# NodeRAIDDegraded\n\n## Meaning\n\nRAID Array is degraded.\n\nThis alert is triggered when a node has a storage configuration with RAID array,\nand the array is reporting as being in a degraded state due to one or more disk\nfailures.\n\n## Impact\n\nThe affected node could go offline at any moment if the RAID array fully fails\ndue to further issues with disks.\n\n## Diagnosis\n\nYou can open a shell on the node and use the standard Linux utilities to\ndiagnose the issue, but you may need to install additional software in the debug\ncontainer:\n\n```shell\n$ NODE_NAME='<value of instance label from alert>'\n\n$ oc debug \"node/$NODE_NAME\"\n$ cat /proc/mdstat\n```\n\n## Mitigation\n\nCordon and drain node if possible, proceed to RAID recovery.\n\nSee the Red Hat Enterprise Linux [documentation][1] for potential steps.\n\n- [1](https://access.redhat.com/documentation/en-us/red_hat_enterprise_linux/8/html/managing_storage_devices/managing-raid_managing-storage-devices)",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/node/NodeRAIDDegraded.md"
+  },
+  {
+    "id": "RB-PROM-NodeTextFileCollectorScrapeError",
+    "domain": "availability",
+    "title": "Node Text File Collector Scrape Error",
+    "tags": "NodeTextFileCollectorScrapeError 主机 节点 Linux",
+    "aliases": [
+      "NodeTextFileCollectorScrapeError"
+    ],
+    "body": "# NodeTextFileCollectorScrapeError\n\n## Meaning\n\nNode Exporter text file collector failed to scrape.\n\n## Impact\n\nMissing metrics from additional scripts.\n\n## Diagnosis\n\n- Check node_exporter logs\n- Check script supervisor (like systemd or cron) for more information about failed script execution\n\n## Mitigation\n\nCheck if provided configuration is valid, if files were not renamed during upgrades.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/node/NodeTextFileCollectorScrapeError.md"
+  },
+  {
+    "id": "RB-PROM-ConfigReloaderSidecarErrors",
+    "domain": "monitoring",
+    "title": "Config Reloader Sidecar Errors",
+    "tags": "ConfigReloaderSidecarErrors Prometheus Operator 监控 控制器",
+    "aliases": [
+      "ConfigReloaderSidecarErrors"
+    ],
+    "body": "# ConfigReloaderSidecarErrors\n\n## Meaning\n\nErrors encountered while the config-reloader sidecar attempts to sync\nconfiguration in a given namespace.\n\n## Impact\n\nAs a result, configuration for services such as prometheus or alertmanager maybe\nstale and cannot be automatically updated.'\n\n## Diagnosis\n\nCheck config-reloader logs and the configuration which it tries to reload.\n\n## Mitigation\n\nUsually means new config was rejected by the controlled app because it contains\nerrors such as unknown configuration sections or bad resource definitions.\n\nYou can prevent such issues with better config testing tools in CI/CD systems\nsuch as:\n\n- [yamllint](https://yamllint.readthedocs.io/en/stable/)\n- [yamale](https://github.com/23andMe/Yamale)\n- [promtool](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/)\n- [jq](https://stedolan.github.io/jq/)\n- yq (notice there is python and golang versions)\n- [conftest](https://www.conftest.dev/)\n- some apps have syntax checking command switch",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus-operator/ConfigReloaderSidecarErrors.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusOperatorListErrors",
+    "domain": "monitoring",
+    "title": "Prometheus Operator List Errors",
+    "tags": "PrometheusOperatorListErrors Prometheus Operator 监控 控制器",
+    "aliases": [
+      "PrometheusOperatorListErrors"
+    ],
+    "body": "# PrometheusOperatorListErrors\n\n## Meaning\n\nErrors while performing list operations in controller.\n\n## Impact\n\nPrometheus Operator has troubles in managing its operands and Custom Resources.\n\n## Diagnosis\n\n- Check logs of Prometheus Operator pod.\n- Check service account tokens.\n- Check Prometheus Operator RBAC configuration.\n\n## Mitigation",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus-operator/PrometheusOperatorListErrors.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusOperatorNodeLookupErrors",
+    "domain": "monitoring",
+    "title": "Prometheus Operator Node Lookup Errors",
+    "tags": "PrometheusOperatorNodeLookupErrors Prometheus Operator 监控 控制器",
+    "aliases": [
+      "PrometheusOperatorNodeLookupErrors"
+    ],
+    "body": "# PrometheusOperatorNodeLookupErrors\n\n## Meaning\n\nErrors while reconciling information about kubernetes nodes.\n\n## Impact\n\nPrometheus Operator is not able to configure Prometheus scrape configuration.\n\n## Diagnosis\n\n- Check logs of Prometheus Operator pod.\n- Check kubelet Service managed by Prometheus Operator\n```shell\n$ kubelet describe Service -n kube-system -l app.kubernetes.io/managed-by=prometheus-operator\n\n## Mitigation\n\nTODO",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus-operator/PrometheusOperatorNodeLookupErrors.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusOperatorNotReady",
+    "domain": "monitoring",
+    "title": "Prometheus Operator NotReady",
+    "tags": "PrometheusOperatorNotReady Prometheus Operator 监控 控制器",
+    "aliases": [
+      "PrometheusOperatorNotReady"
+    ],
+    "body": "# PrometheusOperatorNotReady\n\n## Meaning\n\nPrometheus operator is not ready.\n\n## Impact\n\nPrometheus Operator is not able to perform any operation.\n\n## Diagnosis\n\n- Check Prometheus Operator Deployment configuration.\n- Check logs of Prometheus Operator pod.\n- Check service account tokens.\n\n## Mitigation\n\nTODO",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus-operator/PrometheusOperatorNotReady.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusOperatorReconcileErrors",
+    "domain": "monitoring",
+    "title": "Prometheus Operator Reconcile Errors",
+    "tags": "PrometheusOperatorReconcileErrors Prometheus Operator 监控 控制器",
+    "aliases": [
+      "PrometheusOperatorReconcileErrors"
+    ],
+    "body": "# PrometheusOperatorReconcileErrors\n\n## Meaning\n\nErrors while reconciling controller.\n\n## Impact\n\nPrometheus Operator will not be able to manage Prometheuses/Alertmanagers.\n\n## Diagnosis\n\nCheck logs of Prometheus Operator pod.\nCheck service account tokens.\n\n## Mitigation",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus-operator/PrometheusOperatorReconcileErrors.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusOperatorRejectedResources",
+    "domain": "monitoring",
+    "title": "Prometheus Operator Rejected Resources",
+    "tags": "PrometheusOperatorRejectedResources Prometheus Operator 监控 控制器",
+    "aliases": [
+      "PrometheusOperatorRejectedResources"
+    ],
+    "body": "# PrometheusOperatorRejectedResources\n\n## Meaning\n\nCustom Resources managed by Prometheus Operator were rejected and not propagated to operands (prometheus, alertmanager).\n\n## Impact\n\nCustom Resource won't be used by prometheus-operator and thus configuration it carries won't be translated to prometheus or alertmanager configuration. \n\n## Diagnosis\n\n- Check newly created Custom Resources like Prometheus, Alertmanager, Rules, Probes, ServiceMonitors, and others that have a CRD used by Prometheus Operator.\n- Check logs of Prometheus Operator pod.\n\n## Mitigation\n\nFix newly created Custom Resource to conform to the schema defined in a CRD and reapply it to the cluster.\n\nConsider using a tool like [`kubeconform`](https://github.com/yannh/kubeconform) to validate newly created resources. You can check [kube-prometheus integration of such a tool in the CI pipeline](https://github.com/prometheus-operator/kube-prometheus/blob/main/Makefile#L65-L67).",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus-operator/PrometheusOperatorRejectedResources.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusOperatorSyncFailed",
+    "domain": "monitoring",
+    "title": "Prometheus Operator Sync Failed",
+    "tags": "PrometheusOperatorSyncFailed Prometheus Operator 监控 控制器",
+    "aliases": [
+      "PrometheusOperatorSyncFailed"
+    ],
+    "body": "# PrometheusOperatorSyncFailed\n\n## Meaning\n\nLast controller reconciliation failed\n\n## Impact\n\nPrometheus Operator will not be able to manage Prometheuses/Alertmanagers.\n\n## Diagnosis\n\nCheck logs of Prometheus Operator pod.\nCheck service account tokens.\n\n## Mitigation",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus-operator/PrometheusOperatorSyncFailed.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusOperatorWatchErrors",
+    "domain": "monitoring",
+    "title": "Prometheus Operator Watch Errors",
+    "tags": "PrometheusOperatorWatchErrors Prometheus Operator 监控 控制器",
+    "aliases": [
+      "PrometheusOperatorWatchErrors"
+    ],
+    "body": "# PrometheusOperatorWatchErrors\n\n## Meaning\n\nErrors while performing watch operations in controller.\n\n## Impact\n\nPrometheus Operator will not be able to manage Prometheuses/Alertmanagers.\n\n## Diagnosis\n\nCheck logs of Prometheus Operator pod.\nCheck service account tokens.\n\n## Mitigation",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus-operator/PrometheusOperatorWatchErrors.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusBadConfig",
+    "domain": "monitoring",
+    "title": "Prometheus Bad Config",
+    "tags": "PrometheusBadConfig 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusBadConfig"
+    ],
+    "body": "# PrometheusBadConfig\n\n## Meaning\n\nAlert fires when Prometheus cannot successfully reload the configuration file\ndue to the file having incorrect content.\n\n## Impact\n\nConfiguration cannot be reloaded and prometheus operates with last known good\nconfiguration.\nConfiguration changes in any of Prometheus, Probe, PodMonitor,\nor ServiceMonitor objects may not be picked up by prometheus server.\n\n## Diagnosis\n\nCheck prometheus container logs for an explanation of which part of the\nconfiguration is problematic.\n\nUsually this can occur when ServiceMonitors or\nPodMonitors share the same job label.\n\n## Mitigation\n\nRemove conflicting configuration option.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusBadConfig.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusErrorSendingAlertsToAnyAlertmanager",
+    "domain": "monitoring",
+    "title": "Prometheus Error Sending Alerts To Any Alertmanager",
+    "tags": "PrometheusErrorSendingAlertsToAnyAlertmanager 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusErrorSendingAlertsToAnyAlertmanager"
+    ],
+    "body": "# PrometheusErrorSendingAlertsToAnyAlertmanager\n\n## Meaning\n\nPrometheus has encountered errors sending alerts to a any Alertmanager.\n\n## Impact\n\nAll alerts may be lost.\n\n## Diagnosis\n\nCheck connectivity issues between Prometheus and AlertManager cluster.\nCheck NetworkPolicies, network saturation.\nCheck if AlertManager is not overloaded or has not enough resources.\n\n## Mitigation\n\nSet multiple AlertManager instances, spread them across nodes.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusErrorSendingAlertsToAnyAlertmanager.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusErrorSendingAlertsToSomeAlertmanagers",
+    "domain": "monitoring",
+    "title": "Prometheus Error Sending Alerts To Some Alertmanagers",
+    "tags": "PrometheusErrorSendingAlertsToSomeAlertmanagers 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusErrorSendingAlertsToSomeAlertmanagers"
+    ],
+    "body": "# PrometheusErrorSendingAlertsToSomeAlertmanagers\n\n## Meaning\n\nPrometheus has encountered more than 1% errors sending alerts to a specific Alertmanager.\n\n## Impact\n\nSome alerts may be lost.\n\n## Diagnosis\n\nCheck connectivity issues between Prometheus and AlertManager.\nCheck NetworkPolicies, network saturation.\nCheck if AlertManager is not overloaded or has not enough resources.\n\n## Mitigation\n\nSet multiple AlertManager instances, spread them across nodes.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusErrorSendingAlertsToSomeAlertmanagers.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusLabelLimitHit",
+    "domain": "monitoring",
+    "title": "Prometheus Label LimitHit",
+    "tags": "PrometheusLabelLimitHit 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusLabelLimitHit"
+    ],
+    "body": "# PrometheusLabelLimitHit\n\n## Meaning\n\nPrometheus has dropped targets because some scrape configs have exceeded the labels limit.\n\n## Impact\n\nMetrics and alerts may be missing or inaccurate.\n\n## Diagnosis\n\n\n## Mitigation\n\nStart thinking about sharding prometheus.\nIncrease scrape times to perform it less frequently.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusLabelLimitHit.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusMissingRuleEvaluations",
+    "domain": "monitoring",
+    "title": "Prometheus Missing Rule Evaluations",
+    "tags": "PrometheusMissingRuleEvaluations 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusMissingRuleEvaluations"
+    ],
+    "body": "# PrometheusMissingRuleEvaluations\n\n## Meaning\n\nPrometheus is missing rule evaluations due to slow rule group evaluation.\n\n## Impact\n\nMetrics and alerts may be missing or inaccurate.\n\n## Diagnosis\n\nCheck which rules fail, try to calcuate them differently.\n\n## Mitigation\n\nSometimes giving more CPU is the only way to fix it.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusMissingRuleEvaluations.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusNotConnectedToAlertmanagers",
+    "domain": "monitoring",
+    "title": "Prometheus Not Connected To Alertmanagers",
+    "tags": "PrometheusNotConnectedToAlertmanagers 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusNotConnectedToAlertmanagers"
+    ],
+    "body": "# PrometheusNotConnectedToAlertmanagers\n\n## Meaning\n\nPrometheus is not connected to any Alertmanagers.\n\n## Impact\n\nSending alerts is not possible.\n\n## Diagnosis\n\nCheck connectivity issues between Prometheus and AlertManager.\nCheck NetworkPolicies, network saturation.\nCheck if AlertManager is not overloaded or has not enough resources.\n\n## Mitigation\n\nSet multiple AlertManager instances, spread them across nodes.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusNotConnectedToAlertmanagers.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusNotIngestingSamples",
+    "domain": "monitoring",
+    "title": "Prometheus Not Ingesting Samples",
+    "tags": "PrometheusNotIngestingSamples 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusNotIngestingSamples"
+    ],
+    "body": "# PrometheusNotIngestingSamples\n\n## Meaning\n\nPrometheus is not ingesting samples.\n\n## Impact\n\nMissing metrics.\n\n## Diagnosis\n\nTODO\n\n## Mitigation\n\nTODO",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusNotIngestingSamples.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusNotificationQueueRunningFull",
+    "domain": "monitoring",
+    "title": "Prometheus Notification Queue Running Full",
+    "tags": "PrometheusNotificationQueueRunningFull 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusNotificationQueueRunningFull"
+    ],
+    "body": "# PrometheusNotificationQueueRunningFull\n\n## Meaning\n\nPrometheus alert notification queue predicted to run full in less than 30m.\n\n## Impact\n\nFail to send alerts.\n\n## Diagnosis\n\nCheck prometheus container logs for an explanation of which part of the\nconfiguration is problematic.\n\n## Mitigation\n\nRemove conflicting configuration option.\n\nCheck if there is an option to decrease number of alerts firing,\nfor example by sharding prometheus.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusNotificationQueueRunningFull.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusRemoteStorageFailures",
+    "domain": "monitoring",
+    "title": "Prometheus Remote Storage Failures",
+    "tags": "PrometheusRemoteStorageFailures 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusRemoteStorageFailures"
+    ],
+    "body": "# PrometheusRemoteStorageFailures\n\n## Meaning\n\nPrometheus fails to send samples to remote storage.\n\n## Impact\n\nMetrics and alerts may be missing or inaccurate.\n\n## Diagnosis\n\nCheck prometheus logs and remote storage logs.\nInvestigate network issues.\nCheck configs and credentials.\n\n## Mitigation\n\nTODO",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusRemoteStorageFailures.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusRemoteWriteBehind",
+    "domain": "monitoring",
+    "title": "Prometheus Remote Write Behind",
+    "tags": "PrometheusRemoteWriteBehind 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusRemoteWriteBehind"
+    ],
+    "body": "# PrometheusRemoteStorageFailures\n\n## Meaning\n\nPrometheus remote write is behind.\n\n## Impact\n\nMetrics and alerts may be missing or inaccurate.\nIncreased data lag between locations.\n\n## Diagnosis\n\nCheck prometheus logs and remote storage logs.\nInvestigate network issues.\nCheck configs and credentials.\n\n## Mitigation\n\nProbbaly amout of data sent to remote system is too high\nfor given network connectivity speed.\nYou may need to limit which metrics to send to minimize transfers.\n\nSee [Prometheus Remote Storage Failures]({{< ref \"./PrometheusRemoteStorageFailures.md\" >}})",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusRemoteWriteBehind.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusRemoteWriteDesiredShards",
+    "domain": "monitoring",
+    "title": "PrometheusRemoteWriteDesiredShards",
+    "tags": "PrometheusRemoteWriteDesiredShards 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusRemoteWriteDesiredShards"
+    ],
+    "body": "# PrometheusRemoteWriteDesiredShards\n\n## Meaning\n\nPrometheus remote write desired shards calculation wants to run\nmore than configured max shards.\n      \n\n## Impact\n\nMetrics and alerts may be missing or inaccurate.\n\n\n## Diagnosis\n\nCheck metrics cardinality.\n\nCheck prometheus logs and remote storage logs.\nInvestigate network issues.\nCheck configs and credentials.\n\n## Mitigation\n\nProbbaly amout of data sent to remote system is too high\nfor given network connectivity speed.\nYou may need to limit which metrics to send to minimize transfers.\n\nSee [Prometheus Remote Storage Failures]({{< ref \"./PrometheusRemoteStorageFailures.md\" >}})",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusRemoteWriteDesiredShards.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusRuleFailures",
+    "domain": "monitoring",
+    "title": "Prometheus Rule Failures",
+    "tags": "PrometheusRuleFailures 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusRuleFailures"
+    ],
+    "body": "# PrometheusRuleFailures\n\n## Meaning\n\nPrometheus is failing rule evaluations.\nPrometheus rules are incorrect or failed to calculate.\n\n## Impact\n\nMetrics and alerts may be missing or inaccurate.\n\n## Diagnosis\n\nYour best starting point is the rules page of the Prometheus UI (:9090/rules).\nIt will show the error.\n\nYou can also evaluate the rule expression yourself, using the UI, or maybe\nusing PromLens to help debug expression issues.\n\n## Mitigation\n\nFix rules.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusRuleFailures.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusTSDBCompactionsFailing",
+    "domain": "monitoring",
+    "title": "Prometheus TSDB Compactions Failing",
+    "tags": "PrometheusTSDBCompactionsFailing 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusTSDBCompactionsFailing"
+    ],
+    "body": "# PrometheusTSDBCompactionsFailing\n\n## Meaning\n\nPrometheus has issues compacting blocks.\n\n## Impact\n\nMetrics and alerts may be missing or inaccurate.\n\n## Diagnosis\n\nCheck storage used by the pod.\nThis can happen if there is a lot of going on in the cluster and\nprometheus did not manage to compact data.\n\n## Mitigation\n\nAt first just wait, it may fix itself after some time.\n\nIncrease Prometheus pod memory so that it caches more from disk.\nTry expanding volumes if they are too small or too slow.\nChange PVC storageClass to a more performant one.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusTSDBCompactionsFailing.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusTSDBReloadsFailing",
+    "domain": "monitoring",
+    "title": "Prometheus TSDB Reloads Failing",
+    "tags": "PrometheusTSDBReloadsFailing 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusTSDBReloadsFailing"
+    ],
+    "body": "# PrometheusTSDBReloadsFailing\n\n## Meaning\n\nPrometheus has issues reloading blocks from disk.\n\n## Impact\n\nMetrics and alerts may be missing or inaccurate.\n\n## Diagnosis\n\nCheck storage used by the pod.\n\n## Mitigation\n\nIncrease Prometheus pod memory so that it caches more from disk.\nTry expanding volumes if they are too small or too slow.\nChange PVC storageClass to a more performant one.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusTSDBReloadsFailing.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusTargetLimitHit",
+    "domain": "monitoring",
+    "title": "Prometheus Target Limit Hit",
+    "tags": "PrometheusTargetLimitHit 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusTargetLimitHit"
+    ],
+    "body": "# PrometheusTargetLimitHit\n\n## Meaning\n\nPrometheus has dropped targets because some scrape configs have exceeded the targets limit.\n\n## Impact\n\nMetrics and alerts may be missing or inaccurate.\n\n## Diagnosis\n\n\n## Mitigation\n\nStart thinking about sharding prometheus.\nIncrease scrape times to perform it less frequently.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusTargetLimitHit.md"
+  },
+  {
+    "id": "RB-PROM-PrometheusTargetSyncFailure",
+    "domain": "monitoring",
+    "title": "Prometheus Target Sync Failure",
+    "tags": "PrometheusTargetSyncFailure 监控 Prometheus 采集 规则",
+    "aliases": [
+      "PrometheusTargetSyncFailure"
+    ],
+    "body": "# PrometheusTargetSyncFailure\n\n## Meaning\n\nThis alert is triggered when at least one of the Prometheus instances has\nconsistently failed to sync its configuration.\n\n## Impact\n\nMetrics and alerts may be missing or inaccurate.\n\n## Diagnosis\n\nDetermine whether the alert is for the cluster or user workload Prometheus by\ninspecting the alert's `namespace` label.\n\nCheck the logs for the appropriate Prometheus instance:\n\n```shell\n$ NAMESPACE='<value of namespace label from alert>'\n\n$ oc -n $NAMESPACE logs -l 'app=prometheus'\nlevel=error ... msg=\"Creating target failed\" ...\n```\n\n## Mitigation\n\nIf the logs indicate a syntax or other configuration error, correct the\ncorresponding `ServiceMonitor`, `PodMonitor`, or other configuration\nresource. In most all cases, the operator should prevent this from happening.",
+    "action": "",
+    "source": "Prometheus Operator Runbooks",
+    "license": "Apache-2.0",
+    "url": "https://github.com/prometheus-operator/runbooks/blob/a685d14cf5128bb30e2bf935c3983decd772d885/content/runbooks/prometheus/PrometheusTargetSyncFailure.md"
+  }
+]

@@ -1,0 +1,31 @@
+{
+  "name": "H100 c06 网关修复后的引擎排队尾部复测",
+  "source": "https://github.com/anujdutt9/multi-tenant-llm-serving/blob/main/docs/experiments/c06.md",
+  "question": "在网关路由修复前，首字变慢是否与引擎积压同时出现？处理后复测首字和引擎排队。",
+  "scope": {
+    "id": "inference/benchmark/h100/public",
+    "name": "公开双副本 H100",
+    "owner_team": "benchmark",
+    "groups": ["benchmark-replay"],
+    "sources": {"prometheus": {"url_env": "TRIAGE_H100_PROM_URL", "labels": {"job": "h100-c06"}}},
+    "recovery": [
+      {"probe": "ttft", "sample_probe": "ttft_samples", "min_samples": 40, "max_value": 890.625},
+      {"probe": "engine_p95", "sample_probe": "engine_samples", "min_samples": 40, "max_value": 913.125}
+    ]
+  },
+  "window_seconds": 40,
+  "baseline_end": "2026-10-04T11:06:00+08:00",
+  "incident_end": "2026-10-04T11:08:40+08:00",
+  "changed_at": "2026-10-04T11:12:29.218909+08:00",
+  "recovery_end": "2026-10-04T11:17:10+08:00",
+  "observations": {
+    "ttft": [593.75, 4447.06, 662.5],
+    "engine_p95": [608.75, 1054.62, 955.0],
+    "ttft_samples": [80.0, 72.18, 76.57],
+    "engine_samples": [81.14, 71.11, 78.86]
+  },
+  "expected": "not_recovered",
+  "expected_failed": ["engine_p95"],
+  "omit_current": ["engine_p95"],
+  "expected_when_missing": "insufficient"
+}

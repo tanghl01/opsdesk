@@ -1,0 +1,13 @@
+{
+  "release": null,
+  "release_package": null,
+  "stack": null,
+  "trial": null,
+  "catalog": null,
+  "enrollment_snapshot": null,
+  "onboarding_record": null,
+  "preflight": null,
+  "operations": null,
+  "incidents": [],
+  "commercial": []
+}

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "RB-P01",
+    "title": "Prefill 池排队与长输入",
+    "tags": "prefill queue GPU input_tokens 首字 预填充 长输入 排队 批处理",
+    "body": "首字慢时先比对 Prefill 排队、输入长度与 P 池负载。三项同时上升时，检查长输入是否挤占短请求。观察 Decode 出字间隔作为对照。",
+    "action": "核对长输入流量分桶，评估小比例增加 P 池容量或隔离长请求。观察 P95 首字延迟与 D 池容量。"
+  },
+  {
+    "id": "RB-C01",
+    "title": "前缀命中下降与提示词发布",
+    "tags": "prefix cache hit template deployment 前缀 缓存 命中 模板 发布 灰度 时间戳",
+    "body": "对齐缓存命中率变化与发布窗口，比较渲染后的提示词开头。每请求变化的内容放在固定前缀之前会减少可复用的前缀。",
+    "action": "复现两条同文档请求的固定前缀，对照灰度前后的实际 token 序列。确认后小范围恢复稳定前缀并复测命中率和首字延迟。"
+  },
+  {
+    "id": "RB-N01",
+    "title": "PD 分离的 KV 传输异常",
+    "tags": "PD KV transfer fabric network rack RDMA retransmits 传输 重传 网卡 拓扑 交接 跨机柜",
+    "body": "对齐 P 到 D 的传输延迟、网卡重传和实际互联路径。传输与重传同时升高时，按机柜分组比较同域与跨域请求。",
+    "action": "比较同机柜与跨机柜的 KV 传输分位数，核对上联拥塞。经值班人员确认后，小范围验证拓扑亲和路由。"
+  },
+  {
+    "id": "RB-D01",
+    "title": "Decode KV 压力与请求抢占",
+    "tags": "decode KV preemptions itl 显存 占用 抢占 出字 卡顿 长会话",
+    "body": "出字间隔上升且 KV 池接近满载时，检查请求抢占和长会话数量。只看计算利用率会漏掉显存容量压力。",
+    "action": "核对并发长会话与 KV 块余量，评估适度降低准入并发或为 D 池增加容量，监控抢占、ITL 与拒绝率。"
+  },
+  {
+    "id": "RB-O01",
+    "title": "监控缺失时的排障顺序",
+    "tags": "missing insufficient baseline stale telemetry 证据不足 采样缺失 报警 首字 指标 补采",
+    "body": "单个首字延迟指标只能说明用户受到影响。补采同窗口的排队、缓存命中、KV 交接和出字间隔，再筛查瓶颈。",
+    "action": "补采同窗口的 Prefill 排队、前缀命中率、Decode KV 占用与抢占、KV 传输及链路重传。"
+  }
+]

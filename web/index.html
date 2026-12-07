@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142722">
+  <title>Inference Triage · 推理值班台</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">IT</span><div>Inference Triage<small>推理值班台</small></div></div>
+    <div class="side-body">
+      <h2>事件演练</h2>
+      <nav id="case-list" aria-label="事件演练"></nav>
+      <div class="import">
+        <label for="snapshot">导入监控快照</label>
+        <input id="snapshot" type="file" accept=".json,application/json">
+        <a href="/assets/example-snapshot.json" download>下载 JSON 模板</a>
+        <p id="snapshot-error" role="status" hidden></p>
+      </div>
+    </div>
+    <div class="side-foot"><span class="side-dot"></span> 本机工作区</div>
+  </aside>
+  <main>
+    <header class="toolbar">
+      <div class="trail">推理服务 <span>/</span> 值班诊断</div>
+      <nav aria-label="工作区视图">
+        <button type="button" class="nav-button chosen" data-view="workbench" aria-current="page">诊断</button>
+        <button type="button" class="nav-button" data-view="eval">评测</button>
+        <button type="button" class="nav-button" data-view="memory">事件记忆</button>
+      </nav>
+    </header>
+    <div class="content">
+      <section id="workbench">
+        <div class="intro">
+          <div><span class="case-label" id="case-label">推理事件</span><h1 id="case-title">正在加载事件</h1><p id="case-symptom"></p></div>
+          <div id="window" class="window-label"></div>
+        </div>
+        <div id="metrics" class="metrics" aria-label="关键监控指标"></div>
+        <div class="workspace">
+          <div class="stack">
+            <section class="panel">
+              <div class="panel-head"><h2>发起调查</h2><span class="subtle">只读工具</span></div>
+              <form id="investigate">
+                <label for="question">调查问题</label>
+                <textarea id="question" maxlength="600" rows="3" required></textarea>
+                <div class="form-actions">
+                  <label class="mode">规划方式 <select id="mode"><option value="local">本地规则</option><option value="model" disabled>大模型 · 未配置</option></select></label>
+                  <button type="submit" id="run" class="primary" disabled>开始诊断 <span aria-hidden="true">↗</span></button>
+                </div>
+                <p id="run-error" role="status" class="error" hidden></p>
+              </form>
+            </section>
+            <section class="panel results">
+              <div class="panel-head"><h2>诊断结论</h2><span id="result-status" class="tag" hidden></span></div>
+              <div id="result-empty" class="empty"><span aria-hidden="true">⌁</span><p>运行调查后查看瓶颈、引用证据和处置建议。</p></div>
+              <div id="result" hidden>
+                <h3 id="result-title" class="result-title"></h3>
+                <div id="citations" class="citations" aria-label="支持结论的证据"></div>
+                <h4>建议下一步</h4><ul id="recommendations" class="recommendations"></ul>
+                <p id="unverified" class="muted" hidden></p>
+                <p id="recalled" class="recalled" hidden></p>
+                <form id="approve" class="approve">
+                  <label for="note">人工复盘备注</label>
+                  <div><input id="note" maxlength="500" placeholder="补充已验证的现象或排障结果"><button type="submit" class="secondary" id="approve-button">确认并记忆</button></div>
+                  <p id="approve-status" role="status" class="muted" hidden></p>
+                </form>
+              </div>
+            </section>
+          </div>
+          <div class="stack">
+            <section class="panel">
+              <div class="panel-head"><h2>执行轨迹</h2><span id="trace-count" class="subtle">待调查</span></div>
+              <ol id="trace" class="trace"></ol>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>证据库</h2><span id="evidence-count" class="subtle">待取证</span></div>
+              <div id="evidence" class="evidence"></div>
+            </section>
+          </div>
+        </div>
+      </section>
+      <section id="eval" hidden>
+        <div class="intro"><div><h1>回归评测</h1><p>重放固定事件，检查根因、证据引用和证据不足时的处理。</p></div><button class="primary" id="evaluate">运行评测</button></div>
+        <div class="panel"><div class="panel-head"><h2 id="eval-title">评测结果</h2></div><div id="eval-report" class="report" aria-live="polite">等待运行</div></div>
+      </section>
+      <section id="memory" hidden>
+        <div class="intro"><div><h1>事件记忆</h1><p>同类事件再次调查时，可以参考已经人工确认的历史记录。</p></div></div>
+        <div class="panel"><div class="panel-head"><h2>已确认记录</h2></div><div id="memory-list" class="report"></div></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

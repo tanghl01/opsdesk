@@ -1,0 +1,52 @@
+{
+  "services": [
+    {
+      "id": "orders-ec2/prod/east/commerce",
+      "name": "订单服务 EC2",
+      "owner_team": "commerce",
+      "groups": ["commerce-observers", "commerce-oncall"],
+      "event_operators": ["commerce-oncall"],
+      "sources": {
+        "cloudwatch": {
+          "labels": {"job": "orders-ec2", "environment": "prod"},
+          "cloudwatch": {
+            "region": "us-east-1",
+            "account_id": "123456789012",
+            "namespace": "AWS/EC2",
+            "dimensions": {"InstanceId": "i-00000000000000001"},
+            "period": 300,
+            "ingestion_lag_seconds": 180,
+            "items": {
+              "cpu": {"metric": "CPUUtilization", "stat": "Maximum", "unit": "Percent"},
+              "cpu_samples": {"metric": "CPUUtilization", "stat": "SampleCount", "unit": "Percent"}
+            }
+          }
+        }
+      },
+      "alert_investigation": {"window": "15m", "baseline_offset": "30m"},
+      "recovery": [
+        {"probe": "cpu", "sample_probe": "cpu_samples", "max_value": 75, "min_samples": 2}
+      ]
+    }
+  ],
+  "alert_receivers": [
+    {
+      "id": "cloudwatch",
+      "provider": "aws",
+      "token_env": "OPS_CLOUDWATCH_WEBHOOK_TOKEN",
+      "review_groups": ["commerce-oncall"],
+      "routes": [
+        {
+          "scope": "orders-ec2/prod/east/commerce",
+          "labels": {
+            "account": "123456789012",
+            "region": "us-east-1",
+            "InstanceId": "i-00000000000000001",
+            "alertname": "OrdersCPUHigh",
+            "env": "prod"
+          }
+        }
+      ]
+    }
+  ]
+}

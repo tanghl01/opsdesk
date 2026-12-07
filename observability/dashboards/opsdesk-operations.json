@@ -1,0 +1,589 @@
+{
+  "uid": "opsdesk-operations",
+  "title": "OpsDesk 工作台运行",
+  "description": "告警积压与发送端截断、指标读取质量、调查耗时、网页呈现速度和模型用量。",
+  "tags": [
+    "opsdesk-operations"
+  ],
+  "schemaVersion": 41,
+  "version": 3,
+  "editable": false,
+  "timezone": "browser",
+  "refresh": "5s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "调查队列",
+      "description": "按事件状态查看等待和正在执行的调查任务。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "triage-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "sum by (state) (opsdesk_team_events{state=~\"queued|verify_queued|retry_queued|running|verifying|retrying\"})",
+          "legendFormat": "{{state}}",
+          "refId": "A",
+          "range": true
+        },
+        {
+          "expr": "sum(opsdesk_team_waiting_for_scope_slot)",
+          "legendFormat": "等待服务空位",
+          "refId": "B",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "暂无样本",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "最旧等待时长",
+      "description": "调查、复测和单项重试的队列中，最早一项已经等待的时间。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "triage-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "max(opsdesk_team_oldest_queued_seconds)",
+          "legendFormat": "等待时长",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "暂无样本",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "告警确认与首条证据 P95",
+      "description": "告警确认统计有效 Webhook 落库。首条证据延迟仅统计取得可用指标的调查。迟到和缺失的完整验收见 pilot_slo 的首条证据覆盖率。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "triage-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(opsdesk_alert_ack_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "告警落库",
+          "refId": "A",
+          "range": true
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(opsdesk_first_evidence_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "首条可用证据",
+          "refId": "B",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "暂无样本",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "调查与复测耗时 P95",
+      "description": "按流程类型显示已完成的一次执行耗时。重试和接入检查各自统计。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "triage-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, kind) (rate(opsdesk_investigation_seconds_bucket{outcome=\"complete\"}[$__rate_interval])))",
+          "legendFormat": "{{kind}}",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "暂无样本",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "数据源读取失败率",
+      "description": "统计下游拒绝、超时和连接或响应错误。服务权限拦截及未配置的数据源单独记录。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "triage-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "100 * (sum by (datasource) (rate(opsdesk_data_probe_seconds_count{outcome=~\"denied|timeout|failed\"}[$__rate_interval])) or (0 * sum by (datasource) (rate(opsdesk_data_probe_seconds_count{outcome=~\"ready|empty|denied|timeout|failed\"}[$__rate_interval])))) / (sum by (datasource) (rate(opsdesk_data_probe_seconds_count{outcome=~\"ready|empty|denied|timeout|failed\"}[$__rate_interval])) > 0)",
+          "legendFormat": "{{datasource}}",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "暂无样本",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "数据源空结果比例",
+      "description": "查询成功但缺少对应指标结果时计为空值。结合服务范围和时间窗核对。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "triage-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "100 * (sum by (datasource) (rate(opsdesk_data_probe_seconds_count{outcome=~\"empty\"}[$__rate_interval])) or (0 * sum by (datasource) (rate(opsdesk_data_probe_seconds_count{outcome=~\"ready|empty|denied|timeout|failed\"}[$__rate_interval])))) / (sum by (datasource) (rate(opsdesk_data_probe_seconds_count{outcome=~\"ready|empty|denied|timeout|failed\"}[$__rate_interval])) > 0)",
+          "legendFormat": "{{datasource}}",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "暂无样本",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "模型调用结果",
+      "description": "每分钟调用完成数，按成功、限流、超时和其他结果区分。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "triage-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "60 * sum by (outcome) (rate(opsdesk_model_call_seconds_count[$__rate_interval]))",
+          "legendFormat": "{{outcome}}",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "暂无样本",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "模型调用耗时 P95",
+      "description": "按模型工具用途比较调用耗时。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "triage-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, phase) (rate(opsdesk_model_call_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{phase}}",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "暂无样本",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "模型 Token 用量",
+      "description": "每分钟模型供应方报告的输入和输出 Token。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "triage-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "60 * sum by (direction) (rate(opsdesk_model_tokens_total[$__rate_interval]))",
+          "legendFormat": "{{direction}}",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "暂无样本",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "模型费用估算",
+      "description": "按配置的输入、输出单价计算每小时费用。缺单价或缺 Token 的调用单独计入下一图。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "triage-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "(3600 * sum(rate(opsdesk_model_estimated_usd_total{currency=\"USD\"}[$__rate_interval]))) and ((sum(rate(opsdesk_model_call_seconds_count[$__rate_interval])) - sum(rate(opsdesk_model_unmeasured_calls_total{field=\"estimated_usd\"}[$__rate_interval]))) > 0)",
+          "legendFormat": "已计价部分 / 小时",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "noValue": "暂无样本",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "title": "模型用量缺测",
+      "description": "每分钟未取得的项目数。一次调用可以同时缺少多个字段。",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "triage-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "60 * sum by (field) (rate(opsdesk_model_unmeasured_calls_total[$__rate_interval]))",
+          "legendFormat": "{{field}}",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "暂无样本",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "title": "未确认的模型调用",
+      "description": "已记录发起、尚未记录结果的调用。超过 60 秒仍无结果时列为逾时未确认。",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "triage-prom"},
+      "gridPos": {"x": 12, "y": 35, "w": 12, "h": 7},
+      "targets": [
+        {
+          "expr": "sum by (state) (opsdesk_model_unconfirmed_calls)",
+          "legendFormat": "{{state}}",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "options": {
+        "legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi"}
+      }
+    },
+    {
+      "id": 13,
+      "title": "证据写入到网页呈现 P95",
+      "description": "统计已收到浏览器呈现确认的耗时上界，包含回执返回服务器的网络时间。前台观看期间迟到和缺失的完整验收见 pilot_slo 的网页呈现覆盖率，目标为 3 秒。",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "triage-prom"},
+      "gridPos": {"x": 0, "y": 42, "w": 12, "h": 7},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(opsdesk_ui_evidence_display_seconds_bucket[$__rate_interval]))) and (sum(rate(opsdesk_ui_evidence_display_seconds_count[$__rate_interval])) > 0)",
+          "legendFormat": "呈现 P95",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "暂无前台样本",
+          "min": 0,
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 3}]},
+          "custom": {"thresholdsStyle": {"mode": "line"}}
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi"}
+      }
+    },
+    {
+      "id": 14,
+      "title": "网页呈现测量覆盖",
+      "description": "同一统计区间内已写入的团队取证记录与已确认呈现的记录。没有值班人打开进度时也会有取证写入。结合样本数和试点观察时段查看 P95。",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "triage-prom"},
+      "gridPos": {"x": 12, "y": 42, "w": 12, "h": 7},
+      "targets": [
+        {"expr": "sum(increase(opsdesk_ui_evidence_written_total[$__rate_interval]))", "legendFormat": "取证写入", "refId": "A", "range": true},
+        {"expr": "sum(increase(opsdesk_ui_evidence_display_seconds_count[$__rate_interval]))", "legendFormat": "呈现样本", "refId": "B", "range": true}
+      ],
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "options": {
+        "legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi"}
+      }
+    },
+    {
+      "id": 15,
+      "title": "发送端报告的截断告警",
+      "description": "发送端声明未包含在报文中的告警数量，按平台显示。重发可能重复统计。到监控接入核对最近一次截断和原始通知。",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "triage-prom"},
+      "gridPos": {"x": 0, "y": 49, "w": 12, "h": 7},
+      "targets": [{
+        "expr": "sum by (provider) (increase(opsdesk_alert_notifications_total{outcome=\"source_truncated\"}[$__rate_interval]))",
+        "legendFormat": "{{provider}}", "refId": "A", "range": true
+      }],
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"}}
+    },
+    {
+      "id": 16,
+      "title": "模型配置异常",
+      "description": "过去 15 分钟开始的调查中，因模型未配置或客户端配置无效而使用规则取证的次数。按原因显示。详情及服务范围见 OpsDesk 的工作台运行状态。",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "triage-prom"},
+      "gridPos": {"x": 12, "y": 49, "w": 12, "h": 7},
+      "targets": [{
+        "expr": "max by (reason) (opsdesk_model_setup_issues)",
+        "legendFormat": "{{reason}}", "refId": "A", "range": true
+      }],
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"}}
+    }
+  ]
+}

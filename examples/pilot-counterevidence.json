@@ -1,0 +1,33 @@
+{
+  "name": "合成对照 · 引擎排队异常，后端就绪率正常",
+  "source": "fixture:opsdesk/engine-counterevidence",
+  "question": "推理首字变慢，验证引擎排队与后端就绪，区分排队异常和后端掉线。",
+  "scope": {
+    "id": "inference/fixture/local/test",
+    "name": "隔离回放对照",
+    "owner_team": "test",
+    "groups": ["test"],
+    "sources": {"prometheus": {"url_env": "TEST_ONLY", "labels": {"job": "fixture-engine"}}},
+    "recovery": [
+      {"probe": "engine_p95", "sample_probe": "engine_samples", "min_samples": 30, "max_value": 300},
+      {"probe": "ttft", "sample_probe": "ttft_samples", "min_samples": 30, "max_value": 600},
+      {"probe": "engine_ready", "sample_probe": "engine_samples", "min_samples": 30, "min_value": 99}
+    ]
+  },
+  "window_seconds": 60,
+  "baseline_end": "2026-04-02T15:00:00+08:00",
+  "incident_end": "2026-04-02T15:10:00+08:00",
+  "changed_at": "2026-04-02T15:12:00+08:00",
+  "recovery_end": "2026-04-02T15:15:00+08:00",
+  "observations": {
+    "engine_p95": [120, 800, 600],
+    "ttft": [300, 950, 320],
+    "engine_ready": [100, 100, 100],
+    "engine_samples": [80, 77, 92],
+    "ttft_samples": [85, 82, 91]
+  },
+  "expected": "not_recovered",
+  "expected_failed": ["engine_p95"],
+  "omit_current": ["engine_p95"],
+  "expected_when_missing": "insufficient"
+}

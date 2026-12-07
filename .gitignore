@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.local/
+.env
+.env.*
+*.sqlite3
+*.sqlite3-*
+*.dpapi
+opsdesk-vault.key
+
+opsdesk-ui/node_modules/
+opsdesk-ui/dist/
+observability/provisioning/alerting/opsdesk-local.json

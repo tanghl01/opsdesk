@@ -1,0 +1,59 @@
+{
+  "alert_receivers": [
+    {
+      "id": "grafana-pilot",
+      "provider": "grafana",
+      "token_env": "TRIAGE_PILOT_GRAFANA_WEBHOOK_TOKEN",
+      "review_groups": ["sre-intake"],
+      "scope_labels": {"environment": "environment", "cluster": "cluster"},
+      "routes": [
+        {"scope": "orders/prod/cluster-a/commerce", "labels": {"service": "orders-api", "environment": "prod", "cluster": "cluster-a"}}
+      ]
+    }
+  ],
+  "services": [
+    {
+      "id": "orders/prod/cluster-a/commerce",
+      "name": "生产订单接口",
+      "owner_team": "commerce",
+      "aliases": ["订单接口"],
+      "groups": ["commerce-observers", "commerce-oncall"],
+      "event_operators": ["commerce-oncall"],
+      "knowledge_editors": ["commerce-kb-editors"],
+      "replay_exporters": ["commerce-replay-exporters"],
+      "alert_investigation": {"window": "5m", "baseline_offset": "15m", "model": false},
+      "sources": {
+        "prometheus": {"url_env": "TRIAGE_PILOT_PROM_URL", "token_env": "TRIAGE_PILOT_PROM_TOKEN", "labels": {"job": "orders-http", "cluster": "cluster-a", "namespace": "commerce"}},
+        "loki": {"url_env": "TRIAGE_PILOT_LOKI_URL", "token_env": "TRIAGE_PILOT_LOKI_TOKEN", "labels": {"app": "orders", "namespace": "commerce", "cluster": "cluster-a"}},
+        "tempo": {"url_env": "TRIAGE_PILOT_TEMPO_URL", "token_env": "TRIAGE_PILOT_TEMPO_TOKEN", "labels": {"service.name": "orders-api", "service.namespace": "commerce"}},
+        "grafana": {"url_env": "TRIAGE_PILOT_GRAFANA_URL", "token_env": "TRIAGE_PILOT_GRAFANA_TOKEN", "tags": ["deploy", "service:orders-api", "env:prod", "cluster:cluster-a"]}
+      },
+      "dependencies": ["orders-db/prod/cluster-a/commerce"],
+      "metric_scope_labels": {"environment": "environment", "cluster": "cluster", "namespace": "namespace"},
+      "metric_targets": {
+        "gateway": {"labels": {"job": "gateway-nginx", "service": "orders-api"}}
+      },
+      "metric_probes": {"http_502": "gateway", "http_rps": "gateway", "http_p95": "gateway"},
+      "recovery_profile": "http",
+      "recovery": [
+        {"probe": "http_success", "sample_probe": "http_samples", "min_samples": 100, "min_value": 99.5},
+        {"probe": "http_502", "sample_probe": "http_samples", "min_samples": 100, "max_value": 1, "per_instance": true, "min_traffic_ratio": 0.8},
+        {"probe": "http_p95", "sample_probe": "http_latency_samples", "min_samples": 100, "max_value": 500},
+        {"probe": "http_rps", "sample_probe": "http_samples", "min_samples": 100, "min_traffic_ratio": 0.8}
+      ]
+    },
+    {
+      "id": "orders-db/prod/cluster-a/commerce",
+      "name": "生产订单数据库",
+      "owner_team": "database",
+      "groups": ["database-observers", "database-oncall"],
+      "event_operators": ["database-oncall"],
+      "sources": {
+        "prometheus": {"url_env": "TRIAGE_PILOT_PROM_URL", "token_env": "TRIAGE_PILOT_PROM_TOKEN", "labels": {"job": "order-db-exporter", "cluster": "cluster-a", "namespace": "commerce"}}
+      },
+      "recovery": [
+        {"probe": "pg_deadlocks", "sample_probe": "pg_transactions", "min_samples": 100, "max_value": 0}
+      ]
+    }
+  ]
+}

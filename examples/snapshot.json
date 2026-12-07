@@ -1,0 +1,15 @@
+{
+  "title": "跨机柜交接延迟 · 快照示例",
+  "metrics": {
+    "ttft": {"baseline": 310, "current": 1000},
+    "itl": {"baseline": 32, "current": 39},
+    "prefill_queue": {"baseline": 68, "current": 92},
+    "prefix_hit": {"baseline": 76, "current": 73},
+    "decode_kv": {"baseline": 64, "current": 66},
+    "transfer": {"baseline": 23, "current": 420},
+    "retransmits": {"baseline": 5, "current": 160}
+  },
+  "events": {
+    "cross_rack": "示例记录。上联端口重传异常与 P 到 D 传输延迟峰值位于同一个时间窗口。"
+  }
+}

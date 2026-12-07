@@ -1,0 +1,172 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Deliver one existing CloudWatch alarm to OpsDesk by EventBridge API Destination.
+
+Parameters:
+  AlarmName:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_. -]{1,128}'
+    Description: Exact name of the existing single-resource CloudWatch alarm in this Region.
+  OpsDeskWebhookUrl:
+    Type: String
+    AllowedPattern: 'https://[^/?#@ ]+/api/team/receivers/[a-zA-Z0-9_.-]{1,64}/webhook'
+    Description: Public HTTPS Webhook URL from OpsDesk Monitoring Connections.
+  WebhookSecretName:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9/_+=.@-]{1,256}'
+    Description: Secrets Manager secret name in this account and Region, containing an authorization field with the Bearer value.
+  WebhookSecretVersionId:
+    Type: String
+    Default: ''
+    AllowedPattern: '([a-zA-Z0-9-]{32,64})?'
+    Description: Optional Secrets Manager version ID for controlled rotation. Blank uses AWSCURRENT.
+  Environment:
+    Type: String
+    Default: prod
+    AllowedPattern: '[a-zA-Z0-9_.-]{1,64}'
+    Description: Exact environment from the OpsDesk service directory.
+  DeliveryMode:
+    Type: String
+    Default: Test
+    AllowedValues: [Test, Live]
+    Description: Test checks delivery and mapping without opening an incident. Live enables incident creation.
+  RuleName:
+    Type: String
+    Default: opsdesk-cloudwatch-alarm
+    AllowedPattern: '[a-zA-Z0-9_.-]{1,64}'
+    Description: Unique EventBridge rule name per AWS account and Region.
+  MetricReaderRoleName:
+    Type: String
+    Default: ''
+    AllowedPattern: '[a-zA-Z0-9_+=,.@-]{0,64}'
+    Description: Optional existing OpsDesk execution role. Blank leaves its permissions unchanged.
+
+Conditions:
+  TestDelivery: !Equals [!Ref DeliveryMode, Test]
+  PinSecretVersion: !Not [!Equals [!Ref WebhookSecretVersionId, '']]
+  GrantMetricRead: !Not [!Equals [!Ref MetricReaderRoleName, '']]
+
+Resources:
+  WebhookConnection:
+    Type: AWS::Events::Connection
+    Properties:
+      AuthorizationType: API_KEY
+      AuthParameters:
+        ApiKeyAuthParameters:
+          ApiKeyName: Authorization
+          ApiKeyValue: !If
+            - PinSecretVersion
+            - !Sub '{{resolve:secretsmanager:${WebhookSecretName}:SecretString:authorization::${WebhookSecretVersionId}}}'
+            - !Sub '{{resolve:secretsmanager:${WebhookSecretName}:SecretString:authorization}}'
+
+  WebhookDestination:
+    Type: AWS::Events::ApiDestination
+    Properties:
+      ConnectionArn: !GetAtt WebhookConnection.Arn
+      HttpMethod: POST
+      InvocationEndpoint: !Ref OpsDeskWebhookUrl
+      InvocationRateLimitPerSecond: 5
+
+  InvokeWebhook:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnEquals:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/${RuleName}'
+      Policies:
+        - PolicyName: InvokeOnlyOpsDeskWebhook
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: events:InvokeApiDestination
+                Resource: !GetAtt WebhookDestination.ArnForPolicy
+
+  FailedDeliveries:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+
+  AllowFailedDeliveries:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref FailedDeliveries]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt FailedDeliveries.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/${RuleName}'
+
+  AlarmRule:
+    Type: AWS::Events::Rule
+    DependsOn: AllowFailedDeliveries
+    Properties:
+      Name: !Ref RuleName
+      State: ENABLED
+      EventPattern:
+        source: [aws.cloudwatch]
+        detail-type: [CloudWatch Alarm State Change]
+        account: [!Ref AWS::AccountId]
+        region: [!Ref AWS::Region]
+        resources:
+          - !Sub 'arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AlarmName}'
+        detail:
+          $or:
+            - state:
+                value: [ALARM]
+            - state:
+                value: [OK]
+              previousState:
+                value: [ALARM]
+      Targets:
+        - Id: OpsDesk
+          Arn: !GetAtt WebhookDestination.Arn
+          RoleArn: !GetAtt InvokeWebhook.Arn
+          InputTransformer:
+            InputTemplate: !Sub
+              - '{"opsdesk_aws_event":<aws.events.event.json>,"opsdesk_aws_environment":"${Environment}","opsdesk_aws_test":"${IsTest}"}'
+              - IsTest: !If [TestDelivery, 'true', 'false']
+          DeadLetterConfig:
+            Arn: !GetAtt FailedDeliveries.Arn
+          RetryPolicy:
+            MaximumEventAgeInSeconds: 86400
+            MaximumRetryAttempts: 24
+
+  ReadMetricStatistics:
+    Type: AWS::IAM::Policy
+    Condition: GrantMetricRead
+    Properties:
+      PolicyName: !Sub 'OpsDeskReadMetrics-${RuleName}'
+      Roles: [!Ref MetricReaderRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: cloudwatch:GetMetricStatistics
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:RequestedRegion: !Ref AWS::Region
+
+Outputs:
+  EventBridgeRuleArn:
+    Value: !GetAtt AlarmRule.Arn
+  FailedDeliveriesQueueUrl:
+    Value: !Ref FailedDeliveries
+  WebhookMode:
+    Value: !Ref DeliveryMode

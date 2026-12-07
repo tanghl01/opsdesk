@@ -1,0 +1,39 @@
+{
+  "services": [],
+  "enrollment_profiles": [
+    {
+      "id": "commerce-http-prod",
+      "name": "商务组生产接口",
+      "owner_team": "commerce",
+      "environment": "prod",
+      "cluster": "cluster-a",
+      "namespace": "commerce",
+      "registration_groups": ["commerce-oncall"],
+      "groups": ["commerce-observers", "commerce-oncall"],
+      "event_operators": ["commerce-oncall"],
+      "alert_investigation": {"window": "5m", "baseline_offset": "15m"},
+      "metric_scope_labels": {"environment": "environment", "cluster": "cluster", "namespace": "namespace"},
+      "provider": "alertmanager",
+      "token_env": "TRIAGE_COMMERCE_WEBHOOK_TOKEN",
+      "scope_labels": {"environment": "environment", "cluster": "cluster", "namespace": "namespace"},
+      "recovery_profile": "http",
+      "recovery": [
+        {"probe": "http_5xx", "max_value": 1, "sample_probe": "http_samples", "min_samples": 100},
+        {"probe": "http_p95", "max_value": 500, "sample_probe": "http_latency_samples", "min_samples": 100},
+        {"probe": "http_rps", "min_traffic_ratio": 0.8, "sample_probe": "http_samples", "min_samples": 100}
+      ],
+      "targets": {
+        "orders": {
+          "name": "订单接口",
+          "source": "prometheus",
+          "binding": {
+            "url_env": "TRIAGE_COMMERCE_PROM_URL",
+            "token_env": "TRIAGE_COMMERCE_PROM_TOKEN",
+            "labels": {"job": "orders-http"}
+          },
+          "labels": {"service": "orders", "environment": "prod", "cluster": "cluster-a", "namespace": "commerce"}
+        }
+      }
+    }
+  ]
+}

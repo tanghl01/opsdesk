@@ -1,0 +1,30 @@
+[Unit]
+Description=OpsDesk incident workbench
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=opsdesk
+Group=opsdesk
+WorkingDirectory=/opt/opsdesk/current
+Environment=PYTHONUTF8=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=TRIAGE_DB=/var/lib/opsdesk/incidents.sqlite3
+Environment=TRIAGE_CATALOG=/etc/opsdesk/catalog.json
+Environment=TRIAGE_CATALOG_ENROLLMENTS=/var/lib/opsdesk/enrollments.sqlite3
+EnvironmentFile=/etc/opsdesk/opsdesk.env
+ExecStartPre=/opt/opsdesk/current/.venv/bin/python -m triage.deploy check-service-config
+ExecStart=/opt/opsdesk/current/.venv/bin/python -m triage serve --port 9417
+Restart=on-failure
+RestartSec=3s
+StateDirectory=opsdesk
+StateDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
