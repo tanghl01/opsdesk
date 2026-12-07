@@ -6,13 +6,27 @@ OpsDesk 把监控告警、调查证据、人工处置和恢复复测放在同一
 
 | 场景 | 入口 | 需要准备 |
 | --- | --- | --- |
-| 在 Windows 上先了解界面，或单人接入自己的监控 | 克隆仓库，运行 `OpsDesk.cmd` | Python 3.12、Node.js、浏览器。首次构建源码需要访问依赖仓库 |
-| 给团队试用或长期值班 | 从 [Releases](https://github.com/tanghl01/opsdesk/releases) 下载 Linux x86-64 试用包及校验文件 | Linux、Python 3.12 和 `venv`、团队 HTTPS 网关、身份服务、已有监控 |
+| Windows 本机使用 | 从 [Releases](https://github.com/tanghl01/opsdesk/releases) 下载 Windows x86-64 包，运行 `OpsDesk.cmd` | Python 3.12、浏览器和首次安装依赖的网络连接。源码构建另需 Node.js |
+| Linux 本机使用或团队部署 | 从 [Releases](https://github.com/tanghl01/opsdesk/releases) 下载 Linux x86-64 包及校验文件 | Linux、Python 3.12 和 `venv`。多人部署另需 HTTPS 网关、身份服务和已有监控 |
 | 在终端调查 | `start.cmd ask` 或 Linux 发布包的 `sh ./start.sh ask` | 本地监控地址，或团队工作台地址和已获授权的 API 访问令牌 |
 
 首次进入时可以先查看页面和配置。开展实际调查时，请使用有数据的监控源、正确的服务标签，以及能覆盖当前与基线窗口的样本。
 
-### Windows 源码入口
+### Windows x86-64
+
+1. 安装 Python 3.12，在 PowerShell 运行 `py -3.12 --version` 确认识别了该版本。
+2. 下载 Windows ZIP 和同名 `.sha256`，在下载目录运行下方命令，将输出与校验文件第一列核对。
+3. 解压 ZIP，进入解压目录运行 `.\OpsDesk.cmd`。首次启动联网安装已锁定的 Python 依赖。服务启动后，按终端提示打开 [本机工作台](http://127.0.0.1:9419/opsdesk/)。
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\opsdesk-<版本>-windows-x86_64.zip'
+```
+
+如需指定 Python 解释器，可设置 `OPSDESK_PYTHON`。端口冲突时，运行 `.\OpsDesk.cmd serve --port 9429`，再访问 [9429 端口的工作台](http://127.0.0.1:9429/opsdesk/)。
+
+#### Windows 从源码启动
+
+准备 Python 3.12 和 Node.js。从 PowerShell 运行以下命令。首次启动会构建网页并安装 Python 依赖。
 
 ```powershell
 git clone https://github.com/tanghl01/opsdesk.git
@@ -20,9 +34,9 @@ cd opsdesk
 .\OpsDesk.cmd
 ```
 
-首次运行会安装依赖并构建网页。看到服务启动提示后，打开 [本机工作台](http://127.0.0.1:9419/opsdesk/)。保留运行服务的终端。已有服务占用端口时，可在构建前端后运行 `.\OpsDesk.cmd serve --port 9429`，并将浏览器地址改成对应端口。
+打开终端提示的网页地址，并保留服务进程。
 
-### Linux 发布包入口
+### Linux x86-64
 
 将 ZIP 和同名 `.zip.sha256` 下载到同一个目录，在 Linux 上检查校验值，再解压到一个新目录。将下方的文件名替换成实际下载的名称。
 
@@ -39,11 +53,25 @@ sh ./start.sh serve --port 9417
 
 用浏览器打开 [本机工作台](http://127.0.0.1:9417/opsdesk/)。发布包同时包含前端和 Linux 锁定依赖。长期团队部署见下面的步骤。
 
+#### Linux 从源码启动
+
+准备 Python 3.12、`venv` 和 Node.js。以下命令构建网页、安装运行依赖并启动服务。
+
+```bash
+git clone https://github.com/tanghl01/opsdesk.git
+cd opsdesk
+npm --prefix opsdesk-ui ci
+npm --prefix opsdesk-ui run build
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m triage serve --port 9417
+```
+
 ## 2. 管理员接入现有监控
 
 先接通一个服务。确认告警规则本来就能触发，并在指标平台查得到这个服务的流量、延迟、错误率或实例可用性。
 
-1. **登记服务与访问范围。** 从 [Grafana 与 Prometheus 示例](../examples/pilot-services.json) 或 [Zabbix 示例](../examples/zabbix-pilot-services.json) 复制目录。团队部署将目录放到 `/etc/opsdesk/catalog.json`。服务 ID 建议用 `服务/环境/集群/命名空间`。填写能唯一定位目标的指标标签、观察组、事件操作组和接收器审核组。常见组合的字段含义见 [团队试点配置](../README.md#团队试点)。
+1. **登记服务与访问范围。** 从 [Grafana 与 Prometheus 示例](../examples/pilot-services.json) 或 [Zabbix 示例](../examples/zabbix-pilot-services.json) 复制目录。团队部署将目录放到 `/etc/opsdesk/catalog.json`。服务 ID 建议用 `服务/环境/集群/命名空间`。填写能唯一定位目标的指标标签、观察组、事件操作组和接收器审核组。常见组合的字段含义见 [团队部署与接入](../README.md#团队部署与接入)。
 2. **配置只读取证。** 在服务环境文件或公司的密钥管理系统注入目录引用的地址、只读凭据和租户。例如，目录中的 `url_env` 填的是变量名，变量值才是查询地址。服务、网关或引擎在不同目标时，分别配置 `metric_targets`，将各指标和对应的样本量绑定到正确目标。可选接入 Loki 日志、Tempo 调用链和 Grafana 变更记录。
 3. **设定复测门槛。** 在服务目录设置必验指标、可接受阈值和最低样本量。接口服务通常核对错误率、P95 延迟和请求量。模型服务可加首字延迟和引擎排队。实例掉线需要检查探测、抓取和样本量。标准使用团队本身的服务目标。
 4. **配置告警路由。** 为接收器准备独立令牌。在「监控接入」选择服务及接收器，复制正式接收地址。将它配置到 Grafana Contact Point、Alertmanager Webhook 或相应平台的转发器，使用 `Authorization: Bearer <接收令牌>`。告警标签要与目录规则一致，环境和集群不能混用。
@@ -71,7 +99,7 @@ sudo systemctl enable opsdesk.service
 3. **看 Agent 取证。** 在「调查进度」核对正在查什么、为何选它、读到了哪些数和下一轮判断。遇到调查需要人工判断，可点击「暂停」或「人工接管」。在「证据与建议」点击引用的指标，直接查看基线、故障窗、查询、实例以及样本。
 4. **按证据处置。** 在「证据与建议」核对优先动作、适用前提和验收指标。由值班员按团队流程执行变更。回到「处置及复测」，保存实际操作和带有明确时刻的处置完成时间。另一位同事接班时，可在「交接」发起交接并留下待办。
 5. **复测恢复。** 等待处置后的完整窗口可读，点击「复测恢复」。对照基线、故障窗、复测窗和最低样本要求。超限或缺测项可以点开查证。可补采的项使用「补采此项」。有必验项仍超限就继续处理，样本不足则在下一完整窗口复测。
-6. **关单或交班。** 全部必验项达标后，用「依据本轮复测关单」。还需接手时，在「交接」查看发起交接后发生的变化，进入同一个事件继续处理。试用负责人可在「实时监控 → 值班试用概览」按服务和时间下载核对记录。
+6. **关单或交班。** 全部必验项达标后，用「依据本轮复测关单」。还需接手时，在「交接」查看发起交接后发生的变化，进入同一个事件继续处理。可在「实时监控」按服务和时间下载值班记录。
 
 ## 4. 使用模型和终端
 
@@ -83,8 +111,14 @@ sudo systemctl enable opsdesk.service
 
 在团队终端中，由已获授权的用户在当前会话提供 `TRIAGE_ACCESS_TOKEN`。将命令里的工作台地址和服务 ID 替换成实际值。
 
+**Windows PowerShell**
 ```powershell
 .\start.cmd ask --server https://triage.example.com --service orders/prod/cluster-a/commerce
+```
+
+**Linux 发布包**
+```bash
+sh ./start.sh ask --server https://triage.example.com --service orders/prod/cluster-a/commerce
 ```
 
 用 `/service <服务 ID 或别名>` 切换授权目标。处置完成后可以用 `/verify` 发起复测。单独看不到服务时，先请管理员核对令牌中的用户组及服务授权。更多终端命令见 [终端调查说明](../README.md#终端面板与-prometheus-实时调查)。
@@ -92,6 +126,6 @@ sudo systemctl enable opsdesk.service
 ## 5. 发布物与自备配置
 
 - 从仓库取得源代码、使用说明、样例目录、网关模板、systemd 配置和 Grafana 仪表板。
-- 从 Releases 取得匹配平台的预构建 ZIP 和 SHA-256 文件。Linux x86-64 试用包内含前端和 Python 依赖。
+- 从 Releases 取得匹配平台的预构建 ZIP 和 SHA-256 文件。Windows 包内含前端和依赖清单，Linux 包还带离线 Python 依赖。
 - 每个部署自行准备身份服务、监控地址、告警与数据源凭据、服务标签及阈值。模型连接可选。
 - 现场数据库、运行日志、验收快照和真实接入凭据留在团队自己的受限存储。交接可用脱敏后的汇总或工单摘要。

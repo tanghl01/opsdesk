@@ -2,16 +2,29 @@
 
 OpsDesk 从团队已有监控接收告警，在同一事件中完成只读调查、人工处置记录和恢复复测。可用网页跟进告警，也可在终端发起调查。
 
-[使用与部署指南](docs/USAGE.md) · [下载试用包](https://github.com/tanghl01/opsdesk/releases)
+[使用与部署指南](docs/USAGE.md) · [下载发布包](https://github.com/tanghl01/opsdesk/releases)
 
-## 首次团队试用
+## 功能与工作流程
 
-用一套团队已有的监控组合接入 2–3 个真实服务。先接通第一个服务，再沿用同样的流程登记其余服务。
+| 功能 | 使用方式 |
+| --- | --- |
+| **告警接入** | 将监控平台的告警绑定到服务、环境和集群。正式告警可自动触发调查，重复投递和实例变化归入事件。 |
+| **Agent 分轮调查** | 从告警或手动输入症状开始。对照正常基线与故障窗，查看下一条查询的理由、支持证据、反证和待核实项。 |
+| **处置与复测** | 从建议打开实际读数、查询和实例。记录人工操作与完成时间，复测时逐项核对阈值和样本量。 |
+| **值班交接与审计** | 暂停、接管、从保存点继续，或由接班人在原事件里核对变化。按服务权限查看操作与查询记录。 |
+| **知识库与监控** | 导入 Markdown 运维手册，按服务和环境检索。在 Grafana 查看调查阶段、数据源状态和复测结果。 |
 
-1. **管理员准备服务。** 部署版本并通过团队 HTTPS 网关开放网页，准备值班账号、服务范围、只读取证凭据和告警接收令牌。用 Grafana 或 Alertmanager 与 Prometheus，或用 Zabbix。准备完毕后，把工作台入口交给值班员。 [Linux 团队部署与回切](#linux-团队部署与回切) · [团队试点配置](#团队试点)
-2. **值班员独立接入。** 在「监控接入 → 独立接入记录」点「开始接入计时」，登记或选择服务，再选择告警接收器。检查路由、指标和最低样本量，修改配置后可单独补查失败项。收到新到达的正式告警后，点「打开本轮正式告警」。系统记录本轮耗时，目标是 15 分钟内完成。 [接入预检](#试点服务接入预检)
-3. **在同一个事件里处理。** 看 Agent 取证和判断，需要时暂停或接管。在「处置及复测」记录人工处置及完成时间，待窗口完整后点击「复测恢复」。核对基线、故障窗、处置后读数和样本量，全部必验项达标后点击「依据本轮复测关单」。 [团队事件工作台](#团队试点)
-4. **保留验收材料。** 记录一次独立接入、三类实际事件的调查和复测，以及一到两周的值班反馈。报告分别核对工作流验收和团队是否接受报价或实际付费。 [首个真实团队的验收](#首个真实团队的验收) · [两周试用记录](#两周外部试用记录)
+## 安装与启动
+
+在 [GitHub Releases](https://github.com/tanghl01/opsdesk/releases) 下载对应平台的 ZIP 及同名 SHA-256 校验文件。两种安装包均包含已构建的网页。完整步骤见 [使用与部署指南](docs/USAGE.md)。
+
+### Windows x86-64
+
+安装 Python 3.12。解压 Windows 包，运行 `OpsDesk.cmd`，按终端提示打开 [本机工作台](http://127.0.0.1:9419/opsdesk/)。首次启动联网安装锁定的 Python 依赖。通过源码运行时另需 Node.js 构建网页。
+
+### Linux x86-64
+
+安装 Python 3.12 及 `venv`。校验并解压 Linux 包，在解压目录依次运行 `sh ./start.sh setup` 和 `sh ./start.sh serve --port 9417`，打开 [本机工作台](http://127.0.0.1:9417/opsdesk/)。Linux 包内含离线依赖。多人部署参见 [Linux 团队部署](#linux-团队部署与回切)。
 
 ## OpsDesk 网页
 
@@ -25,7 +38,7 @@ Grafana、Alertmanager / vmalert、CloudWatch、Azure Monitor 和 Google Cloud M
 
 在「智能体」选择接入和窗口、输入问题后开始调查；接入也可启用正式告警自动调查。本机工作台支持暂停、接管和续跑，并在记录人工处置后复测。团队模式使用现有服务目录和访问令牌，支持调查、复测和实时监控。创建告警绑定与主机凭据配置目前仅在本机模式开放。
 
-在终端调查大模型推理故障。智能体对齐推理指标、变更记录和排障手册，输出带引用的诊断结论。Grafana OSS 展示 Prometheus 采集的实时指标。终端也提供合成事件回放，可用于离线回归。
+在终端调查大模型推理故障。智能体对齐推理指标、变更记录和排障手册，输出带引用的诊断结论。Grafana OSS 展示 Prometheus 采集的实时指标。终端支持打开历史调查记录。
 
 ## 终端面板与 Prometheus 实时调查
 
@@ -106,15 +119,15 @@ Windows 双击 `OpsDesk.cmd` 会打开 OpsDesk，`start.cmd` 无参数时也是�
 
 `start.cmd ask` 也提供原来的 Textual 终端，适用于团队模式和需要切换模型的会话。
 
-网页直接使用 [Grafana 原生仪表板](http://127.0.0.1:3300/d/triage-live)，旧的 `/monitor` 地址会跳转到 Grafana。仪表板只读取实时调查、恢复复测和在线指标。历史回看、演练及基准回放继续保存在原有记录中，日常面板不展示。终端和指标服务须使用同一个 `TRIAGE_DB`，默认是项目的 `.local/incidents.sqlite3`。团队部署可通过 `TRIAGE_DASHBOARD_URL` 指向已有权限管理的 Grafana。
+网页直接使用 [Grafana 原生仪表板](http://127.0.0.1:3300/d/triage-live)，旧的 `/monitor` 地址会跳转到 Grafana。仪表板只读取实时调查、恢复复测和在线指标。历史调查可从原事件查看。终端和指标服务须使用同一个 `TRIAGE_DB`，默认是项目的 `.local/incidents.sqlite3`。团队部署可通过 `TRIAGE_DASHBOARD_URL` 指向已有权限管理的 Grafana。
 
 团队服务的 Grafana 复测状态以事件当前记录为准。更正处置时间、重新发起复测或新增实例让旧窗口失效时，下次采集会显示「待核实」，旧读数仍可在事件历史里查看。同一服务有多个开放事件时，面板优先显示仍异常的事件，其次是待核实的事件；结论和读数来自同一个事件。
 
-## 团队试点
+## 团队部署与接入
 
-服务端将 `TRIAGE_CATALOG` 指向根据 [试点目录样例](examples/pilot-services.json) 填写的 JSON。每个范围定义团队权限组、四类数据源的独立标签和版本化复测规则。数据源地址及凭据由环境变量注入。配置 `TRIAGE_OIDC_ISSUER`、`TRIAGE_OIDC_AUDIENCE`，必要时指定 `TRIAGE_OIDC_GROUPS_CLAIM`。当前接收 RS256 签名的公司 API 访问令牌，通过发行方发现配置取验签公钥。公司前置网关负责用户登录、签发令牌和 HTTPS 接入，服务本体仍监听本机。团队模式中的 Grafana 采集另用 `TRIAGE_METRICS_TOKEN`，以 Bearer 方式访问 `/metrics`。
+服务端将 `TRIAGE_CATALOG` 指向根据 [服务目录样例](examples/pilot-services.json) 填写的 JSON。每个范围定义团队权限组、四类数据源的独立标签和版本化复测规则。数据源地址及凭据由环境变量注入。配置 `TRIAGE_OIDC_ISSUER`、`TRIAGE_OIDC_AUDIENCE`，必要时指定 `TRIAGE_OIDC_GROUPS_CLAIM`。当前接收 RS256 签名的公司 API 访问令牌，通过发行方发现配置取验签公钥。公司前置网关负责用户登录、签发令牌和 HTTPS 接入，服务本体仍监听本机。团队模式中的 Grafana 采集另用 `TRIAGE_METRICS_TOKEN`，以 Bearer 方式访问 `/metrics`。
 
-在每个服务的 `groups` 中填写允许查看的身份组，用 `event_operators` 指定可发起调查、检查数据源、暂停、接管、续跑、记录处置、复测和关闭的身份组。操作人员须同时拥有该服务的查看权限。比如订单接口允许 `commerce-observers` 和 `commerce-oncall` 查看，只让 `commerce-oncall` 执行操作。人工确认告警归属还需接收器的 `review_groups` 授权。自动匹配的告警按接收器策略继续只读取证。旧目录省略 `event_operators` 时沿用原来的权限行为，部署试点时按服务显式设置该字段。路由配置从操作角色撤权后，任务会在后续取证授权检查时停止，已保存的调查证据保留。
+在每个服务的 `groups` 中填写允许查看的身份组，用 `event_operators` 指定可发起调查、检查数据源、暂停、接管、续跑、记录处置、复测和关闭的身份组。操作人员须同时拥有该服务的查看权限。比如订单接口允许 `commerce-observers` 和 `commerce-oncall` 查看，只让 `commerce-oncall` 执行操作。人工确认告警归属还需接收器的 `review_groups` 授权。自动匹配的告警按接收器策略继续只读取证。旧目录省略 `event_operators` 时沿用原来的权限行为，部署时按服务显式设置该字段。路由配置从操作角色撤权后，任务会在后续取证授权检查时停止，已保存的调查证据保留。
 
 发现文档的发行方须与配置一致，公钥只通过 HTTPS 获取。身份服务使用企业私有 CA 时，可将 `TRIAGE_OIDC_CA_FILE` 指向可信 CA 的 PEM 文件。发行方能区分访问令牌类型时，可配置 `TRIAGE_OIDC_TOKEN_TYPE`，例如 `at+jwt`。签名公钥缓存 5 分钟。身份服务暂不可用时，缓存内仍有效的公钥可继续验签；需要的新公钥暂时取不到时，接口返回 503，网页保留已读进度并重试。无效或过期的令牌仍返回 401。员工组变更以新签发令牌为准；服务目录调整对后续取证即时生效。 [OpenID Connect Discovery](https://openid.net/specs/openid-connect-discovery-1_0-errata2.html) · [JWT 访问令牌规范](https://www.rfc-editor.org/rfc/rfc9068.html)
 
@@ -173,16 +186,16 @@ CloudWatch 可以作为团队服务的默认指标源。复制 [EC2 CPU 告警�
 
 CloudWatch 的指标和 `SampleCount` 读取同一批采样周期。调查和复测仅使用窗口内完整周期，并按 `ingestion_lag_seconds` 预留指标发布时间。周期或样本缺失时，事件显示恢复待核实。原生取数覆盖主机资源与可用性探针。服务的 HTTP 分位数可通过分层指标目标继续读取。 [CloudWatch 告警与 EventBridge](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch-and-eventbridge.html)
 
-#### CloudWatch 接入试用
+#### CloudWatch 接入
 
 用随包交付的 [EventBridge CloudFormation 模板](examples/cloudwatch-eventbridge.yml) 转发一个已有告警。模板在同账号同区域内按告警的准确 ARN 匹配，将原始状态事件和环境一同发给 OpsDesk。EventBridge API Destination 直接附上接收令牌。失败投递自动重试，最终失败写入同区域的 SQS 队列。 [API Destination 配置](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-api-destinations.html) · [失败投递队列](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-dlq.html)
 
 1. 在服务目录按 [CloudWatch 示例](examples/cloudwatch-pilot-services.json) 配置账号、区域、环境、指标维度、告警名称和复测阈值。使用专用接收令牌。把相同令牌交给 Secrets Manager，字段 `authorization` 的内容为 `Bearer <接收令牌>`。OpsDesk 的环境变量只保存其中的令牌值。
 2. 在「监控接入」复制该接收器的公开 HTTPS 地址。在告警所在 AWS 账号和区域部署模板，填写 `AlarmName`、`OpsDeskWebhookUrl`、`WebhookSecretName` 和 `Environment`。CloudFormation 需要获准创建模板中的 EventBridge、IAM 和队列资源。环境中若已有 OpsDesk AWS 角色，可选填 `MetricReaderRoleName` 为它装上同区域的读取策略，也可沿用已有的只读凭据。CloudWatch 的 `GetMetricStatistics` 由 IAM 按账号和区域授予，具体指标维度由 OpsDesk 服务目录约束。 [CloudWatch 权限范围](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudwatch.html)
 3. 先保留默认的 `DeliveryMode=Test`。从已获准的测试告警收到状态变化后，「监控接入」会显示测试投递。用「检查数据」验证该账号的指标与样本。若没有收到投递，可根据堆栈输出的 `FailedDeliveriesQueueUrl` 核对失败原因。
-4. 将堆栈切换为 `DeliveryMode=Live` 后，等下一次正式 `ALARM`。进入匹配的事件，逐项核对调查证据、处置记录及完成时间，再按窗口发起复测。平台后续发来的恢复通知会更新原事件。关单以实际复测通过为准。按 [试点服务接入预检](#试点服务接入预检) 运行 `--require-provider aws --live-alert-only` 可留存本轮正式投递与取数记录。
+4. 将堆栈切换为 `DeliveryMode=Live` 后，等下一次正式 `ALARM`。进入匹配的事件，逐项核对调查证据、处置记录及完成时间，再按窗口发起复测。平台后续发来的恢复通知会更新原事件。关单以实际复测通过为准。按 [服务接入预检](#服务接入预检) 运行 `--require-provider aws --live-alert-only` 可留存本轮正式投递与取数记录。
 
-完成只读 IAM 和接收凭据设置后，可先在部署主机用 OpsDesk 的运行身份检查团队目录，无需等待告警。用试用包解压目录中的虚拟环境，并把示例路径和服务 ID 换成实际值。
+完成只读 IAM 和接收凭据设置后，可先在部署主机用 OpsDesk 的运行身份检查团队目录，无需等待告警。用发布包解压目录中的虚拟环境，并把示例路径和服务 ID 换成实际值。
 
 ```sh
 .venv/bin/python -m triage.pilot_setup check --catalog /etc/opsdesk/services.json --service orders-ec2/prod/east/commerce
@@ -194,11 +207,11 @@ CloudWatch 的指标和 `SampleCount` 读取同一批采样周期。调查和复
 
 接入前在「监控接入」选择接收器，粘贴平台原生 Webhook JSON 并点击「预览告警归属」。页面显示可能重叠的规则数量，以及每条告警的归属和预计动作。预览不产生事件。所有自动归属都要有与服务编号一致的环境标签（默认 `env` 或 `environment`）。用 `scope_labels` 可指定平台的实际标签名，并把集群和命名空间设为必填；路由规则中的对应值必须与服务编号一致。缺失或冲突的范围进入待归属。
 
-试点接入时，可通过监控平台实际发送带 `opsdesk_test=true` 的 Webhook，沿用正式告警的服务和环境标签。经接收器鉴权且唯一归属的测试投递会登记到对应服务，跳过事件创建。随后在「监控接入 → 服务取数 → 检查数据」查看当前路由的最近正式触发和测试记录，以及各数据源、必验指标和逐实例样本覆盖。接收器审核组可查看投递明细。测试投递和正式触发分别记录，路由条件变更后需重新取证。逐实例数据检查只判断读数与样本量是否齐全，实际是否恢复由事件的复测决定。
+接入时，可通过监控平台实际发送带 `opsdesk_test=true` 的 Webhook，沿用正式告警的服务和环境标签。经接收器鉴权且唯一归属的测试投递会登记到对应服务，跳过事件创建。随后在「监控接入 → 服务取数 → 检查数据」查看当前路由的最近正式触发和测试记录，以及各数据源、必验指标和逐实例样本覆盖。接收器审核组可查看投递明细。测试投递和正式触发分别记录，路由条件变更后需重新取证。逐实例数据检查只判断读数与样本量是否齐全，实际是否恢复由事件的复测决定。
 
 如需确认某一次测试为什么失败，在对应服务的「定向测试投递」点击「开始测试投递」。把临时地址用在监控平台的测试入口或独立测试联系人，沿用接收器的 Bearer 凭据、实际路由标签和测试标记。页面显示最近八条鉴权、报文和服务归属回执，修正后可以在有效期内重发。同样的结果在两秒内合并。临时地址最长有效 10 分钟，只接收测试通知。到期后，发起人仍可在半小时内查看当前测试的回执。如果最近一次定向测试晚于已匹配的投递且未通过，接入概览会显示该次失败原因。路由变更后，旧回执会标明来自上一次配置。核对标签并生成新的测试地址后继续。正式告警继续通过正式接收地址投递。
 
-#### 试点服务接入预检
+#### 服务接入预检
 
 在同一个命令里重复指定 `--service`，可以核对本批服务。预检使用 `TRIAGE_ACCESS_TOKEN` 中的值班账号访问在线工作台。检查数据源需要服务的事件操作权限，核对投递需要相应接收器的审核权限。用 `--since` 只接受指定时间后登记的投递。较早的测试、已经变化的路由以及实际抓取失败都会在报告中显示。
 
@@ -207,7 +220,7 @@ $pilotStart = Read-Host '最近一次接入或部署完成的时间，含时区'
 python -m triage.pilot_preflight --server https://triage.example.com --service orders/prod/cluster-a/commerce --since $pilotStart --require-provider grafana --out .local\intake-preflight.json
 ```
 
-预检从团队 HTTPS 入口的认证接口 `/api/team/health` 核对健康和版本，然后按服务列出告警归属、当前和基线监控、复测必验项和已配置的辅助来源。默认接受已经匹配的测试投递，`--live-alert-only` 可要求正式告警记录。可重复使用 `--require-provider` 要求本批服务分别提供 Grafana 和 Alertmanager 的投递证明。`--expect-release` 用于核对部署版本，企业签发的 HTTPS 证书可用 `--ca-file` 指定信任链。预检不发送告警、不创建事件，报告也省略数据源地址和详细查询标签。退出码 0 表示所选服务接入检查通过，1 表示有未验证或未达标的接入项。完整生产放行还要看两周值班和事故回放成绩单。
+预检从团队 HTTPS 入口的认证接口 `/api/team/health` 核对健康和版本，然后按服务列出告警归属、当前和基线监控、复测必验项和已配置的辅助来源。默认接受已经匹配的测试投递，`--live-alert-only` 可要求正式告警记录。可重复使用 `--require-provider` 要求本批服务分别提供 Grafana 和 Alertmanager 的投递证明。`--expect-release` 用于核对部署版本，企业签发的 HTTPS 证书可用 `--ca-file` 指定信任链。预检不发送告警、不创建事件，报告也省略数据源地址和详细查询标签。退出码 0 表示所选服务接入检查通过，1 表示有未验证或未达标的接入项。
 
 告警按接收器、指纹和开始时间区分。实例恢复后的迟到触发和重复恢复在接收记录中分别显示为重复投递，即使同组其他实例仍在触发，也不会刷新这次服务接入的最近正式投递时间。同一指纹的新开始时间生成独立事件。原始标签一致的恢复通知可以更新历史事件的告警状态，即使路由随后调整，历史事件仍留在原服务。告警恢复后，事件关单继续按服务复测规则执行。
 
@@ -315,7 +328,7 @@ Loki、Tempo 或 Grafana 已配置地址与读取范围但缺少凭据时，调�
 
 团队事件、监控接入、服务目录、运行状态和团队知识库会在请求中携带此前核对的会话标记。账号发生切换时，后端拒绝旧页面的请求，并通知浏览器刷新会话。使用自定义网关且配置了请求头过滤时，请保留请求头 `X-OpsDesk-Session` 和响应头 `X-OpsDesk-Session-Changed`。
 
-试点团队可以使用发布包里的 [Caddy 网关](examples/gateway/Caddyfile) 和 [OAuth2 Proxy 配置](examples/gateway/oauth2-proxy.cfg)，接入已有的 OpenID Connect 身份服务。默认将 OpsDesk、OAuth2 Proxy 和令牌转发端口放在同一台主机的回环网络内，用户访问 Caddy 的 HTTPS 地址。
+团队可以使用发布包里的 [Caddy 网关](examples/gateway/Caddyfile) 和 [OAuth2 Proxy 配置](examples/gateway/oauth2-proxy.cfg)，接入已有的 OpenID Connect 身份服务。默认将 OpsDesk、OAuth2 Proxy 和令牌转发端口放在同一台主机的回环网络内，用户访问 Caddy 的 HTTPS 地址。
 
 1. 在身份服务登记 Web 应用。回调填写 `https://<工作台域名>/oauth2/callback`。确认公司签发的 **API 访问令牌**使用 RS256，包含 OpsDesk 的受众和对应服务目录的用户组。按身份服务要求配置 API scope 或资源受众。
 2. 为 OAuth2 Proxy 注入 `OAUTH2_PROXY_OIDC_ISSUER_URL`、`OAUTH2_PROXY_CLIENT_ID`、`OAUTH2_PROXY_CLIENT_SECRET`、`OAUTH2_PROXY_REDIRECT_URL`、`OAUTH2_PROXY_EMAIL_DOMAINS` 和 `OAUTH2_PROXY_COOKIE_SECRET`。令牌和会话密钥通过部署环境注入。启动 `oauth2-proxy --config examples/gateway/oauth2-proxy.cfg`。
@@ -336,49 +349,7 @@ Loki、Tempo 或 Grafana 已配置地址与读取范围但缺少凭据时，调�
 
 「模型配置异常」统计最近 15 分钟开始的调查，区分未配置模型与客户端配置无效。有对应事件时可从服务行下方打开。Grafana 的「工作台运行」显示同一窗口的总体趋势。模型调用的耗时和用量继续按已发出的调用计算。
 
-### 首个真实团队的验收
-
-从 [首个团队验收清单](examples/first-team-trial.json) 开始，试用两到三个真实服务。清单为空时会报告待补材料。填入实际发布版本及监控组合，`stack` 可选 `grafana_prometheus`、`alertmanager_prometheus` 或 `zabbix`。
-
-- 可在 `release_package` 附上实际部署的 ZIP 和发布方提供的 SHA-256，填写方式与下面的 `catalog` 相同。新版预检会在开始和完成时核对服务器的发布清单摘要。附包时，验收会验证 ZIP 内文件、版本和摘要，并用它核对该次预检。
-- `trial` 沿用下节试用记录格式，使用 `external_reviewed`、带时区的试用窗口、经核对的正式告警编号和事件数据库快照。连续观察至少一周，记录一次团队自主跟进。
-- `onboarding_record` 填「监控接入 → 独立接入记录」生成的编号。监控地址和只读凭据准备好后，由值班员点「开始接入计时」，再登记或选择服务，并绑定接收器。同一账号在本轮查到全部必验数据，并打开新到达的正式告警后，页面显示用时和编号。将该告警列入 `trial.reviewed_alerts`。验收从事件快照核对接入耗时、开告警记录和取数检查的通过项数。旧版试用记录可继续使用 `trial.onboarding_unassisted` 的人工记录时间。
-- `catalog` 和 `preflight` 填 `{"file":"相对清单的路径","sha256":"文件 SHA-256"}`。目录使用试用时的版本。网页登记的服务另附配套的 `enrollment_snapshot`。预检通过团队 HTTPS 入口生成，启用 `--live-alert-only`，并覆盖清单里的所有服务。
-- `incidents` 每条填 `event`、`verification`、`symptom`、`expected_recovery`、`reviewer` 和同格式的 `evidence`。故障类型用 `http_502`、`request_latency`、`instance_down`。预期结论根据独立复核填写 `recovered`、`not_recovered` 或 `insufficient`。工具从快照核对调查指标、处置完成时间、复测窗口、阈值和样本量，并重新计算所复核事件的复测结论。快照中能追溯到的已恢复及关单记录也会检查。
-- `operations` 填 `reviewer`、带时区的 `reviewed_at`、`evidence` 和实际核对通过的项目。项目使用 `deployment`、`upgrade_rollback`、`backup_restore`、`access_isolation`、`action_audit`。把相应部署、回切、恢复和权限记录保存在复核材料里。
-- `commercial` 沿用下节字段，首批试用额外接受 `accepted_paid_pilot_quote`。材料应能证明团队在实际使用后按明确报价接受付费试点。签署订单和到账凭据也可提交。文件由工具校验摘要，真实性和授权由负责人核对。
-
-```bash
-python -m triage.first_team_trial --manifest ./first-team-trial.json --out ./first-team-review.json
-```
-
-报告输出待补的检查项、每类故障的复测结果和材料摘要，省略凭据、处置正文和反馈原文。退出码 0 表示证据齐备可提交人工验收，1 表示仍缺必要证据，2 表示输入或摘要错误。
-
-### 两周外部试用记录
-
-值班人员在事件的「交接」点击「填写反馈」，记录本次对找证据、缩小排查范围或确认处置效果是否有帮助，也可以填写仍需人工处理的环节。有可比的原流程耗时记录时，再填原耗时。首条可用指标的时间由服务端记录。反馈关联调查和复测版本，同一值班人员修改反馈时，验收按该事件计一次。
-
-试用期间，在「实时监控 → 值班试用概览」按近 7 天或 14 天及授权服务查看独立接入的完成数、15 分钟达标数，以及待补数据或待核对正式告警的轮次。首条有效证据从告警入库计时，面板列出最近 5 件已发起调查但仍缺首证的事件，可以直接打开查看进度。这里也汇总人工补查次数和建议采用情况，列出最近 5 件待补反馈的已关单事件。与历史用时的对照只统计同时有现场计时和人工填报历史值的事件。正式验收以复核过的事件快照和付费材料为准。
-
-选择服务和时间范围后，点击「下载核对记录」可保存 JSON。文件包含接入汇总，以及每个正式告警的事件编号、首证耗时、人工补查、历史耗时样本数和建议采用反馈计数。事件编号可用于在工作台定位原事件。下载文件不含告警标题、反馈正文或填报人身份。
-
-试用结束后，用 `triage.maintenance backup` 从各团队部署生成事件快照并保存 SHA-256。复核人按团队核对实际发生的告警，再填写本机验收清单。报告涵盖两个外部团队、每队两周、至少两种告警来源、累计五起实际跟进事件、三起经值班员确认有价值的事件、独立进行后续跟进，以及首次接入是否在一小时内完成。
-
-清单的顶层包含 `trials` 和 `commercial` 两个数组。每条 `trials` 记录填写下列字段：
-
-- `team`、`environment`、`start`、`end` 和 `scopes`。团队和复核人用内部编号，时间带时区。测试数据填写 `lab`，实际外部试用经复核后填写 `external_reviewed`。
-- `snapshot`、`snapshot_sha256`、`reviewer` 和 `reviewed_alerts`。只列入核对为实际故障的事件 ID。测试投递和演练从真实试用统计中排除。
-- `onboarding_unassisted` 可填写获准开始接入的时间 `started` 和首次独立接通的告警 `event`。有独立继续跟进的新告警时，再填写 `followup_unassisted`。
-
-实际用过 OpsDesk 的团队签下有明确金额的订单或支付首款后，可在 `commercial` 记录 `team`、`kind`（`signed_paid_order` 或 `first_payment`）、`amount`、`currency`、`quote_reference`、`evidence_file`、`evidence_sha256`、`reviewer` 和 `recorded_at`。报价按实际协商金额填写，应附服务数、平台范围、周期、部署与支持范围以及双方认可的验收记录。
-
-```powershell
-python -m triage.trial_scorecard --manifest .\private-trial-manifest.json --out .\trial-scorecard.json
-```
-
-清单中的文件路径相对于清单本身。报告保留事件编号、用时、动作类型、复测结果和是否填过人工环节，省略反馈原文、身份、凭据及处置正文。付费文件只在本地核对完整性，订单或收款的真实性由负责人复核。退出码 0 表示材料齐备可提交人工签核，1 表示仍缺证据，2 表示输入不合法或文件不符。
-
-同一面板的「证据写入到网页呈现 P95」用于验证 3 秒目标。值班人员在前台打开事件的「调查进度」时，新证据在浏览器呈现后回传确认。延迟用服务器时钟计算，包含回执传输时间，同一条证据只计一次。配合「网页呈现测量覆盖」看写入量和有效样本量。首次打开时已有的记录、历史页和后台标签页不会主动回传确认。试点验收时保持调查进度页在前台，记录观察窗口和样本量。
+### 模型使用与降级
 
 在服务的 `alert_investigation.max_model_calls` 可设定单次调查的模型调用上限，取值 0–5，默认 5。中断续跑沿用该调查已占用的次数。模型超时、限流、输出校验失败或触达上限时，终端和网页会记录原因，并使用当前证据继续按规则调查。事件的「调查进度」显示每次调用的结果和本轮用量汇总。
 
@@ -386,15 +357,7 @@ python -m triage.trial_scorecard --manifest .\private-trial-manifest.json --out 
 
 在「证据与建议 → 处置计划」可分别核对选查和处置排序的来源。模型异常时，页面显示发生在哪一轮或哪个阶段。选查记录继续说明为什么查这些指标，处置顺序沿用已核对的现场证据。单项补查更新证据后，按更新后的现场读数重新排列处置建议。
 
-首轮先拿到告警对应的读数或服务必验指标。后续轮次按剩余取证容量安排当轮必验项，并允许模型用剩余位置提前选择可区分假设的查询。回放成绩单只将模型实际选择并完成的查询计入模型归因。
-
-企业试点可在回放前，用同一套模型环境变量运行两步兼容性检查。命令只发送合成证据，验证调查使用的选查和处置工具，不读取生产监控或事故记录。结果区分连接、鉴权、限流和输出校验问题。网页本地模型配置中的「测试连接」也使用这两项检查。
-
-```powershell
-python -m triage.pilot_model_check --expect-model <批准的模型名> --out .\model-contract-report.json
-```
-
-如需费用估算，将批准模型的输入、输出每百万 Token 美元单价分别配置在 `TRIAGE_MODEL_INPUT_USD_PER_MTOK` 和 `TRIAGE_MODEL_OUTPUT_USD_PER_MTOK`。Grafana 使用模型供应方实际报告的 Token 数，单价或用量缺失时显示在缺测面板。费用估算按所配置的固定单价计算，适合观察用量趋势。调用的耗时、结果、Token 和估算费用随事件写入 SQLite，便于交班与追溯。
+首轮先拿到告警对应的读数或服务必验指标。后续轮次按剩余取证容量安排当轮必验项，并允许模型用剩余位置提前选择可区分假设的查询。
 
 ### 备份、恢复与回滚
 
@@ -421,13 +384,13 @@ python -m triage.maintenance restore --kind enrollments --snapshot $enrollmentSn
 
 恢复实例通过 `TRIAGE_CATALOG_ENROLLMENTS` 指向恢复后的文件，目录配置和只读凭据沿用被批准的环境。登记快照包含登记人和服务名，应按事件库的权限保护。恢复并行的验证实例时，为两种数据库分别使用独立副本。
 
-发布前保留上一版本的代码、依赖和配置。演练回滚时先为**当前数据库**制作快照，把上一版本指向恢复副本，核对至少一条已有事件及其证据和复测结果。旧版能读当前副本时，正式回切也应优先使用包含最新提交的数据。若版本间有不兼容的数据库变更，先完成兼容迁移和新增事件核对，再开放回切后的告警接收。
+发布前保留上一版本的代码、依赖和配置。回滚前先为**当前数据库**制作快照，把上一版本指向恢复副本，核对至少一条已有事件及其证据和复测结果。旧版能读当前副本时，正式回切也应优先使用包含最新提交的数据。若版本间有不兼容的数据库变更，先完成兼容迁移和新增事件核对，再开放回切后的告警接收。
 
 已构建的前端和服务端代码可以封存为发布包。可用 `--frontend` 指定已测试的独立构建目录。打包会核对入口引用的资源是否齐全，发布包保留文件校验清单、目标平台的锁定依赖，以及 Grafana 仪表板和本机采集配置。Windows 启动脚本按清单选择 Python 版本，再安装包内锁定的依赖。可通过 `OPSDESK_PYTHON` 指定该版本解释器的路径。服务启动后可访问 `/healthz` 查看实际运行版本及前端、数据库、服务目录是否可用。
 
 把候选版本解压到新目录。如需与旧版本并行验证，在候选目录运行 `OpsDesk.cmd serve --port 9429`，并为候选版本指定独立的 `TRIAGE_DB`。此时访问 `http://127.0.0.1:9429/opsdesk/`。默认入口只会打开版本核对通过的现有本机服务。企业部署可将发布包里的 Grafana 仪表板导入已有环境，并按公司数据源和租户配置采集。
 
-Linux x86-64 试用包使用 Python 3.12，可在 Ubuntu 24.04 上解压后执行 `sh ./start.sh setup`。系统须带可用的 `venv` 和 `ensurepip`，Ubuntu 对应软件包是 `python3.12-venv`。带 `wheels/` 的试用包用随包依赖完成安装。运行 `sh ./start.sh serve --port 9417` 启动回环服务，通过 `http://127.0.0.1:9417/healthz` 核对发布版本。终端和预检也能通过 `sh ./start.sh` 执行原有子命令。
+Linux x86-64 发布包使用 Python 3.12，可在 Ubuntu 24.04 上解压后执行 `sh ./start.sh setup`。系统须带可用的 `venv` 和 `ensurepip`，Ubuntu 对应软件包是 `python3.12-venv`。带 `wheels/` 的发布包用随包依赖完成安装。运行 `sh ./start.sh serve --port 9417` 启动回环服务，通过 `http://127.0.0.1:9417/healthz` 核对发布版本。终端和预检也能通过 `sh ./start.sh` 执行原有子命令。
 
 要交给长期值班环境，可参考 [systemd 服务](examples/systemd/opsdesk.service) 和 [环境变量样例](examples/systemd/opsdesk.env.example)。管理员准备专用的 `opsdesk` 系统账号，将解压后的版本目录及其虚拟环境放到服务单元指定路径，使用权限受控的 `/etc/opsdesk/opsdesk.env` 注入数据源和网关凭据。事件库和登记库由单元放在 `/var/lib/opsdesk`，便于独立备份和切换版本。HTTPS 入口沿用团队网关或随包 Caddy 配置。安装新版本的依赖后再切换服务目录。 [systemd 状态目录与写入权限](https://freedesktop.org/software/systemd/man/latest/systemd.exec.html)
 
@@ -463,9 +426,9 @@ sudo systemd-run --wait --pipe --quiet --uid=opsdesk --working-directory="$relea
 
 可重复指定 `--service` 和 `--group`。该命令读取当前配置，报告受影响的目标和环境变量名。退出码 0 表示可以进行在线预检，1 表示仍有本地配置缺项，2 表示输入文件无法读取或校验。实际令牌和用户组、告警投递、只读取证由上线后的在线预检核对。
 
-升级采用同样的暂存和激活步骤。暂存准备独立的 Python 环境，当前服务继续运行。激活期间会短暂停止服务，在同一次停机窗口备份事件库和登记库。候选版本启动后台任务前会检查团队目录、数据库路径和身份配置。启动后的健康检查再核对版本、团队模式和运行目录。失败时尝试回切上一槽位，保留候选版本已经提交的数据。若切换命令被直接中断，用 `recover` 读取未完成的切换记录并恢复。两个版本须使用同一受管理存储协议。历史发布包可继续按手工部署与隔离回滚演练流程处理。
+升级采用同样的暂存和激活步骤。暂存准备独立的 Python 环境，当前服务继续运行。激活期间会短暂停止服务，在同一次停机窗口备份事件库和登记库。候选版本启动后台任务前会检查团队目录、数据库路径和身份配置。启动后的健康检查再核对版本、团队模式和运行目录。失败时尝试回切上一槽位，保留候选版本已经提交的数据。若切换命令被直接中断，用 `recover` 读取未完成的切换记录并恢复。两个版本须使用同一受管理存储协议。历史发布包可按手工部署的备份和回切步骤处理。
 
-在团队维护窗口，可用以下检查核对升级前后的值班连续性。建议从隔离环境先核对同一套流程，再保存实际试用记录。
+在团队维护窗口，可用以下检查核对升级前后的值班连续性。维护前记录当前状态，切换后按下表逐项核对。
 
 | 维护前记录 | 新版本就绪后核对 |
 | --- | --- |
@@ -488,39 +451,17 @@ sudo python3 -m triage.deploy restore-backup --receipt '<切换记录里的 back
 
 回切仍使用当前持久化数据库。恢复备份则创建一套经过摘要校验的独立副本，供管理员在隔离环境核对。正式使用副本前，为服务账号授予相应权限，并核对目录配置、告警投递范围及备份之后新增的事件。应用就绪后，再通过团队 HTTPS 入口执行接入预检，核对身份认证、告警归属和复测指标。
 
-```powershell
-python -m triage.release pack --version 2026.12.06-rc1 --frontend D:\OpsDeskBuild\dist --out D:\OpsDeskReleases\opsdesk-rc1.zip
-python -m triage.release verify --package D:\OpsDeskReleases\opsdesk-rc1.zip
-python -m triage.release rehearse --previous D:\OpsDeskReleases\opsdesk-current.zip --candidate D:\OpsDeskReleases\opsdesk-rc1.zip --snapshot $opsDeskSnapshot --sha256 $opsDeskBackup.sha256 --catalog D:\OpsDeskRecovery\catalog.json --event <已完成调查及复测的团队事件编号>
-```
-
-在目标 Linux 平台的构建虚拟环境打包时，给 `triage.release pack` 加上 `--wheelhouse /path/to/linux-wheels`。打包会检查每项锁定依赖都有与该构建环境兼容的 wheel，并把它们一起写入校验清单。
-
-如果被验收的事件属于通过网页登记的服务，给演练命令附加 `--enrollment-snapshot $enrollmentSnapshot --enrollment-sha256 $enrollmentBackup.sha256`。演练会在隔离目录还原登记记录，再核对候选版本和回滚后的事件访问权限及调查证据。
-
-演练从只读快照恢复到临时副本，依次加载旧版、候选版和旧版。验证每版页面接口忠实返回已保存的调查和复测证据，并用数据库中原证据的校验值比较三次结果。验证会拒绝无权限的身份，并在候选版的副本新增一条事件，确认回滚后仍能读取。演练不启动告警队列和取证工作进程。两版依赖不同时，可分别用 `--previous-python` 和 `--candidate-python` 指定装好各自锁定依赖的 Python。运行正式环境前，仍须使用实际团队发布通道验收身份服务、监控连接及告警接收。
-
-启用 `event_operators` 或 `min_traffic_ratio` 后，回滚目标需要支持相同的目录字段。请用拟上线的目录执行回滚演练，核对回切后的访问限制和复测条件。
-
 团队调查每批证据先持久化，再发送到实时页面。工作进程异常中止后，可在租约过期时从已保存的步骤继续。已经写入的复测结果按原编号重新关联到事件并沿用原采样窗口。事件轨迹保存在团队数据库中，可用于后续交班和复盘。
 
 已有调查报告时，在「事件详情 → 证据与建议」选择「沿用证据补查」，可以选填下一步优先核查的方向。补查保留原服务、基线、故障窗和已取得的读数，Agent 会从当前证据出发选择尚未执行的查询。对于先前缺测或失败的查询，使用该证据旁的「重试此项」。补查可暂停、接管或接续，结束补查可返回上一轮报告。补查产生新证据时会归档旧报告，处置和关单依据更新后的报告重新复测。
 
 团队知识库按服务目录中的完整服务 ID 隔离。已获服务访问权的值班人员可检索，且须在该服务的 `knowledge_editors` 组中才可新增、批量导入、修改或停用手册。版本未变且启用的手册可被当前调查引用，停用后的历史引用保留。可由公司目录管理员在对应服务上配置 `knowledge_model_context`，授权将脱敏后的手册摘要交给已配置的模型用于查询规划。此项默认关闭。
 
-检索会过滤问句中的通用客套和询问词，并优先匹配具体告警名和指标别名。检索结果只显示命中的手册。问句缺少故障线索时，调查仍可从基础监控开始。同一服务停用团队手册后，对应的公开手册可重新命中。检索验收分别报告正式记录和合成样本的成绩。
+检索会过滤问句中的通用客套和询问词，并优先匹配具体告警名和指标别名。检索结果只显示命中的手册。问句缺少故障线索时，调查仍可从基础监控开始。同一服务停用团队手册后，对应的公开手册可重新命中。
 
 团队历史经验来自人工确认。事件使用有效策略复测达标并关闭后，服务的 `knowledge_editors` 可在「处置及复测 → 事件经验」记录故障现象、适用条件和实际处置，再点击「确认并启用」。经验关联原事件、调查报告、达标复测、确认人和时间。未关闭或缺少达标复测的事件不能确认。
 
 同一服务范围的新调查会按症状匹配已确认经验，在「证据与建议 → 相似已确认事件」打开原事件。经验可指引下一步查哪些信号，报告引用的实测证据仍取自本次调查。撤回或服务目录版本变更后，旧经验停止参与匹配，保留历史记录。若希望让批准的模型看到脱敏后的症状、条件和处置摘要，可单独在服务上设置 `experience_model_context: true`。此项默认关闭。
-
-用于验收检索的标注文件使用 `{"cases":[...]}` 格式。每条包含 `id`、`service_id`、`question` 和 `origin`，以及 `expected_ids`、`forbidden_ids` 或 `expect_only_public`。真实复盘查询标为 `recorded`，演练和测试数据标为 `fixture`。手册编号可从检索结果取得。
-
-```powershell
-python -m triage.knowledge_eval --dataset labels.json --catalog company-services.json --db incidents-backup.sqlite3
-```
-
-该命令只读 SQLite 和服务目录，输出前五命中率、跨范围误命中和样本数。达到 60 条真实正例、90% 命中率且无隔离违例时返回 0；标准未达返回 1，样本不足或输入无效返回 2。
 
 ```powershell
 # 在已取得公司 API 访问令牌的终端设置 TRIAGE_ACCESS_TOKEN
@@ -541,7 +482,7 @@ python -m triage.knowledge_eval --dataset labels.json --catalog company-services
 
 在 `http_502` 验收项中设 `per_instance: true`，同时使用 `http_samples`，即可对同一个 Prometheus 目标逐实例验收。每台实例使用自己的基线、故障窗和复测窗，最低样本量同样适用于单台实例。纳入三个窗口内有 HTTP 请求或 502 读数的实例。任一实例超限时为「仍异常」，实例消失、变更后新出现且缺少历史数据、样本不足或实例覆盖不全时为「待核实」。复测页和 Grafana 可查看各实例结果。配置调整后需用新策略重新调查，并保留原事件的历史证据。
 
-使用 `http_samples` 的 HTTP 请求速率或状态码验收项，可设 `min_traffic_ratio` 要求复测达到正常基线的一定流量。试点样例的订单服务使用 `0.8`，基线 1,000 个请求时，复测至少需要 800 个，同时满足配置的绝对最低样本量。逐实例规则对每台机器分别计算。即使整个服务还有 1,000 个请求，基线有 400 个请求的实例若只收到 40 个，也显示「恢复待核实」。达到绝对最低样本量且错误率已超限时，仍保留明确的异常结果。网页、终端和 Grafana 都可查看复测流量及门槛。未设置该字段的策略沿用原有的样本量条件。
+使用 `http_samples` 的 HTTP 请求速率或状态码验收项，可设 `min_traffic_ratio` 要求复测达到正常基线的一定流量。示例中的订单服务使用 `0.8`，基线 1,000 个请求时，复测至少需要 800 个，同时满足配置的绝对最低样本量。逐实例规则对每台机器分别计算。即使整个服务还有 1,000 个请求，基线有 400 个请求的实例若只收到 40 个，也显示「恢复待核实」。达到绝对最低样本量且错误率已超限时，仍保留明确的异常结果。网页、终端和 Grafana 都可查看复测流量及门槛。未设置该字段的策略沿用原有的样本量条件。
 
 复测前会核对原调查是否保存了完整的必验条件。关闭事件时再次核对已保存的复测证据，检查是否覆盖处置后完整窗口，以及各必验项的基线、阈值和样本量。缺少任何必验项时，即使事件曾保存为「已恢复」，也须补齐复测才可关闭。
 
@@ -557,90 +498,7 @@ python -m triage.knowledge_eval --dataset labels.json --catalog company-services
 
 该回放使用公开 H100 事故窗口，验证引擎排队 P95 超限和缺指标两种结果。回放可加 `--remote`，使用已配置的公司模型选择查询。
 
-### 批量试点验收
-
-服务目录可通过 `replay_exporters` 授权试点样本导出人员。已有处置记录和完整复测的事件，在「处置及复测 → 试点验收」可以采集回放样本。样本覆盖所选探针组及本服务的必验指标，沿用已调查的查询范围与三个窗口。采集会重新查询指标，分别保留缺测、拒绝和超时状态。已有复测结果和事件状态不受采集影响。
-
-填写匿名样本编号、脱敏问题和人工核定的故障层及复测结果。导出只保留数值、相对时序、匿名范围、匿名实例和验收规则。原事件编号、人员、认证信息、实际标签值和处置备注留在内部事件。导出者和样本编号写入事件操作记录。下载的清单与回放文件放同一目录。验收命令的 `--dataset` 可指定一份清单，也可指定目录，一次读取其中所有样本清单。
-
-```powershell
-python -m triage.pilot_acceptance --dataset examples\pilot-acceptance.json --out .local\pilot-acceptance-report.json
-```
-
-清单中的每个案例用 `replay` 指向同目录下按上述格式保存的脱敏指标窗口，另填案例 `id`、原事故 `incident_id`、来源 `origin` 和预期故障层 `expected_layers`。企业历史事故填 `recorded`，公开实测实验填 `public_experiment`，合成对照填 `fixture`。团队导出会写入回放文件的 `source`，与清单事故编号对应。已脱敏的企业归档手工录入时，在回放文件中填写 `source: recorded:<匿名事故编号>`，由试点人员核对来源。企业历史事故计入 60 起门槛，同一次事故和重复窗口不会重复计数。故障层填分类编号，例如 `inference` 或 `prefill`；留空列表代表证据不足时应不指定首要层，省略字段代表该案只验其他项目。可加 `counterexample` 指定须在后续一轮纠正判断的 `layer` 和 `probe`。
-
-成绩单逐案保留基线、故障、复测的证据和每轮假设变化，并计算真实事故定位准确率、反证更新率、错误引用和误报恢复。设置 `read_outcomes` 可标注每个窗口中的缺测、拒绝、超时或读取失败。用 `instances_502` 提供 502 实例读数，用 `scrape_instances` 提供三个窗口的逐实例抓取指标、样本量和读取状态。回放只读这些脱敏文件并使用临时数据库。加 `--remote` 才会调用批准的模型接口，企业样本须按内部规则脱敏并获准用于模型评测。
-
-恢复验收的 30 起最小样本量来自企业事故的原始未恢复或证据不足结果。公开实验、演练原始结果和自动生成的缺测变体另列数量。任一来源出现误报已恢复，恢复验收判失败。
-
-用 `--remote` 时，同一组窗口会分别跑模型模式和纯规则模式，每案记录模型是否选查成功、哪些查询实际取证、哪条证据进入最终判断，以及两个模式各自的结果。整体故障层准确率仍按所有可定位的企业事故计算。模型选查的验收同样使用全部有明确故障层标注的企业事故作为分母，只有故障层判断正确且其支持证据包含模型选查的实际读数，才计入模型达标分子，目标是 85%。企业事故的反证验收也单独统计，至少 90% 要能追溯到模型选查的反证查询，并在相应轮次修正判断或降低确定性。规则降级的正确结果计入整体成绩，仍可在纯规则对照中看到它的价值。公开数据和演练可以验证选查、取证与反证的记录链路，企业门槛使用录入并核对过来源的真实事故。
-
-值班人员核对报告后，可以在该案的 `review` 登记报告的 `report_sha256`、审核人 `reviewer` 和能否据此行动 `actionable`。按同一案测出人工和 OpsDesk 的首条证据耗时、重复查询数后，填入 `paired` 的 `measurement_ref`、`manual_first_evidence_seconds`、`opsdesk_first_evidence_seconds`、`manual_repeat_queries`、`opsdesk_repeat_queries`。程序仅统计与当前报告匹配的审核记录，耗时对比使用这组实际测量，不采用回放执行耗时。
-
-命令退出码 0 表示本批通过，1 表示至少一个验收项失败，2 表示样本不足或输入有误。随项目附带的两个样本用于验证验收链路，企业事故与人工对照需要由试点采集。
-
-### 试点运行延迟
-
-从实际采集 OpsDesk `/metrics` 的 Prometheus 读取两周试点窗口。下例的地址、`job`、`instance` 和采集周期需要对应实际部署。试点范围内有多个副本时，为每个副本重复指定 `--instance`，事件快照应来自这些副本共用的事件库。使用启用覆盖率记录后的完整窗口，窗口结束后生成快照并保存备份命令输出。成绩单只输出汇总和快照校验值，快照应按原事件库的权限保管。
-
-```powershell
-$pilotStart = Read-Host '实际试点开始时间，含时区，例如 2026-12-07T09:00:00+08:00'
-$pilotEnd = Read-Host '实际试点结束时间，含时区，例如 2026-12-21T09:00:00+08:00'
-python -m triage.maintenance backup --db .local\incidents.sqlite3 --out .local\pilot-events.sqlite3 | Set-Content -Encoding utf8 .local\pilot-events-backup.json
-python -m triage.pilot_slo --prometheus http://127.0.0.1:9098 --job inference-triage --instance 127.0.0.1:9418 --scrape-seconds 5 --start $pilotStart --end $pilotEnd --event-backup .local\pilot-events-backup.json --out .local\pilot-latency.json
-```
-
-成绩单核对告警确认 2 秒、首条可用证据 30 秒、前台网页呈现 3 秒，每项目标要求至少 95% 的观测值在时限内。用原始抓取值计算累计直方图在对应边界的增量，计数归入观测到该增量的抓取时点，边界精度取决于采集周期。抓取失败、间隔超过采集周期 1.5 倍、缺序列和计数回退均会记录原因。
-
-`latency.first_evidence` 测量成功取得首条可用指标的调查。`first_evidence_coverage` 对窗口内真正进入调查的事件逐笔核对，从告警入库或手动提交开始计时，包含后来才人工归属的告警。分别统计准时、迟到、截止时仍缺失以及窗口结束时尚未到期的调查。覆盖率使用已到期调查作分母，目标为至少 95% 在 30 秒内取得证据，包含权限、数据源、暂停等导致的缺失，是更广的运营验收口径。仍在等待归属或启动的事件由告警归属指标单独评价。超出已覆盖的记录窗口、历史事件缺少计时点或没有提供窗口后的快照时，覆盖率显示数据不足。备份报告的路径应指向相应快照，程序会核对 SHA-256。
-
-`ui_evidence_coverage` 核对浏览器打开前台「调查进度」时提交的新证据。浏览器每 2 秒续报观看状态，切换标签或离开页面时结束观看，连接突然中断时登记最多保留 6 秒。同一条证据即使有多人查看也只计一次，以首条有效呈现确认为准。已到期样本至少 95% 需要在写入后 3 秒内收到确认。单列迟到、缺失和未到期的数量。回执耗时包括返回服务器的网络时间。该项需要用新版网页实际跟进试点事件采集，历史页面和未打开调查进度时的证据不进入这项覆盖率。
-
-每项默认至少 20 个观测，可用 `--min-samples` 调整。退出码 0 表示三项延迟和两项覆盖率都达标，1 表示至少一项未达标，2 表示数据不足或输入有误。
-
-报告中首条证据耗时覆盖成功取到首条证据的事件，网页呈现耗时覆盖前台收到的呈现回执。结合独立的未取证事件数及报告中的取证写入量复核覆盖情况，企业试点验收还需核对告警去重、真实事故判断和恢复判定。
-
-### 汇总企业试点验收
-
-在试点目录保存 `pilot-readiness.json`。以下结构中的日期、服务标识、模型名、Prometheus 标签和文件摘要填入同一轮试点的实际值。服务范围版本使用预检报告每个服务的 `scope_revision`。文件路径相对于清单目录，SHA-256 可用 `(Get-FileHash <文件>).Hash.ToLowerInvariant()` 取得。报告可随试点逐步补齐。
-
-```json
-{
-  "name": "commerce-pilot",
-  "environment": "company",
-  "start": "2026-12-07T09:00:00+08:00",
-  "end": "2026-12-21T09:00:00+08:00",
-  "services": {
-    "orders/prod/east/commerce": "<订单服务范围版本>",
-    "payments/prod/east/commerce": "<支付服务范围版本>",
-    "inventory/prod/east/commerce": "<库存服务范围版本>"
-  },
-  "model": "<公司批准的模型名>",
-  "prometheus_job": "opsdesk",
-  "prometheus_instances": ["opsdesk:9419"],
-  "candidate": {"path": "opsdesk-candidate.zip", "sha256": "<候选包 SHA-256>"},
-  "submitted_by": "<汇总负责人>",
-  "reports": {
-    "preflight": {"path": "preflight.json", "sha256": "<报告 SHA-256>"},
-    "latency": {"path": "latency.json", "sha256": "<报告 SHA-256>"}
-  },
-  "reviews": {
-    "permissions": {
-      "by": "<复核人>",
-      "outcome": "passed",
-      "evidence": {"path": "permissions-review.json", "sha256": "<证据 SHA-256>"}
-    }
-  }
-}
-```
-
-```powershell
-python -m triage.pilot_readiness --manifest .\pilot-readiness.json --out .\readiness-report.json
-```
-
-在 `reports` 挂入 `preflight`、`routing`、`knowledge`、`replay`、`latency` 和 `rollback` 的原始 JSON 报告。预检启用 `--live-alert-only`，应覆盖同一候选版本和服务范围。运行延迟的取样窗口及 Prometheus 副本须与试点一致。回放须使用公司批准的模型，回滚报告须包含候选包摘要。缺少内置版本或时间字段的报告由汇总负责人核实归属后附入清单。
-
-在 `reviews` 附上原生告警去重与鉴权（`alert_delivery`）、企业权限与审计（`permissions`）、人工接管步骤（`operator_controls`）、模型异常降级（`model_failures`）以及并发和备份恢复（`durability`）的人工复核证据。命令分别显示 `passed`、`failed`、`insufficient`、`missing`、`unverified` 或 `reviewed`。只有两周试点结束、3–5 个服务的各项报告通过、人工证据齐全且声明为企业环境时才返回 `ready_for_signoff`。该状态供负责人核对报告来源并决定上线。本地联调填写 `"environment": "lab"`。
+### 实时推理调查
 
 复测用原调查的窗口长度和目标。系统会检查采样量、比较首字 P95 与模型选择的阶段指标，并保留各指标的实测值与容差。流量样本不足或指标缺失时，终端显示「恢复待核实」。
 
@@ -658,62 +516,6 @@ python -m triage.pilot_readiness --manifest .\pilot-readiness.json --out .\readi
 也可通过 `TRIAGE_PROMETHEUS_URL` 设置长期使用的地址，受保护的实例可用 `TRIAGE_PROMETHEUS_TOKEN` 提供 Bearer Token。终端只执行内置的只读查询。需要在脚本里接收逐行结果时，传入单条问题或加 `--plain`。用户自备的历史文件可通过 `--snapshot` 导入。启动工作台时默认过滤带 `triage_environment=lab` 的测试来源，专项验证可用 `--job` 明确选择服务。
 
 默认模型是本机 **Qwen2.5-3B-Instruct（Q4_K_M）**。已有本机监控服务时会复用该模型，其他情况下会话临时启动 llama.cpp。文件路径可用 `TRIAGE_LLAMA_SERVER` 和 `TRIAGE_MODEL_FILE` 设置。使用 `ask --remote` 时，调查问题和工具返回的证据会交给你配置的模型接口。 [Qwen 模型资料](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF)
-
-本机验证时，在一个终端运行 `.\start.cmd monitor`，让 Prometheus 抓取 `127.0.0.1:9422/metrics`。观测来自发给 `http://127.0.0.1:9422/v1/chat/completions` 的真实流式请求。Prometheus 配置模板已包含该抓取目标。对自己的推理服务，选其现有 Prometheus 地址和 job 即可。
-
-## 用两个真实推理进程验证副本定位
-
-将 [Qwen2.5-0.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/blob/main/qwen2.5-0.5b-instruct-q4_k_m.gguf) 放在 `.local/models/qwen2.5-0.5b-instruct-q4_k_m.gguf`，或用 `replicas --weights 路径` 指定文件。使用上文的 llama.cpp 运行时。在单独的终端启动两个推理进程，显存紧张时可试 `replicas --device none` 使用 CPU。
-
-```powershell
-.\start.cmd replicas
-```
-
-启动 Prometheus 和 Grafana 后，从另一个 PowerShell 运行下面的命令。先各发送一条预热请求，再让两台副本接收同样节奏的基础请求，只有目标副本接收额外并发。模拟客户端记录每条请求的开始时间、结束时间和首字延迟，Prometheus 单独抓取两个副本的实际推理指标。
-
-```powershell
-.\observability\start.ps1
-.\start.cmd replica-load --target replica-b --output .local/replica-demo
-$run = Get-Content .local/replica-demo/summary.json | ConvertFrom-Json
-$at = ([DateTimeOffset]$run.at).ToString('o')
-.\start.cmd ask --job qwen-live-replicas --window "$($run.window_seconds)s" --at $at '哪个实例拖慢了首字？请列出异常时段、排队和 Prefill 的证据。'
-```
-
-终端模型在两个等长窗口内比较副本，继续查有变化的实例并列出分段证据。`requests.jsonl` 可用于对照客户端观测，`summary.json` 记录实际进程号和窗口边界。两个推理进程共享本机硬件，因此也要检查另一台的延迟是否随之变化。网关记录接到请求到允许转发的等待时间。llama.cpp 提供实际引擎队列深度和有等待的探测次数，vLLM 可查询引擎等待时间。 [llama.cpp 指标](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md#metrics) · [vLLM 指标](https://docs.vllm.ai/en/latest/usage/metrics/)
-
-## 一键回归实时故障
-
-```powershell
-.\start.cmd eval-live
-```
-
-默认用 CPU 启动两个真实 Qwen 推理进程，复用本机健康的诊断模型，或单独启动 Qwen2.5-3B。命令启动独立的回归网关和 Prometheus，使用与实时终端相同的诊断工具。原有副本、抓取文件和 Grafana 数据源继续正常工作。可用 `--weights`、`--device Vulkan0` 和 `--prometheus-bin` 指定运行环境。
-
-终端依次验证单台排队、单台掉线、TTFT 指标缺失、两台同时变慢、Prometheus 抓取断联和模型调用失败。抓取断联使用回归环境里的真实连接失败，模型故障使用独立的本机 HTTP 503 服务。额外校验会对照真实证据，分别篡改实例、起止时间和数值，确认这些报告被拒绝。最后向两台各发一条推理请求，并核对副本及采集规则均已恢复，再关闭临时服务。任一场景、结论校验或恢复检查失败时返回退出码 `1`。
-
-每次回归的 `.local/live-regression` 时间戳目录包含 `summary.json`，各场景保存请求日志、终端取证记录以及含 PromQL 的 `evidence.json`。恢复记录在 `recovery/evidence.json`。使用 `--output` 可以更换证据父目录。Grafana 继续展示实时数据。
-
-## 从终端跑一条事故
-
-```powershell
-.\start.cmd cases
-.\start.cmd run network
-.\start.cmd run unknown
-.\start.cmd eval
-```
-
-`network` 是「跨机柜 KV 交接抖动」。终端会依次打印工具轨迹和引用证据。Prefill 排队变化小，KV 传输和重传都上升，复核员再用 `E:cross_rack` 里的链路记录核验结论。`unknown` 缺少分阶段指标，流程返回补采建议。
-
-复制输出底部的运行编号，复查或写入人工确认记录。
-
-```powershell
-$runId = '粘贴运行编号'
-.\start.cmd show $runId
-.\start.cmd approve $runId --note "已复核两机柜上联记录"
-.\start.cmd memory --case network
-```
-
-重跑同一案例时，会显示上次人工确认的记录。需要给其他脚本使用时，给 `run` 或 `show` 加 `--json`。macOS、Linux 或已有 Python 虚拟环境时，可用 `python -m triage` 执行同样的子命令。
 
 ## Grafana OSS 面板
 
@@ -747,22 +549,8 @@ Prometheus 每 5 秒抓取推理指标，并为终端和 Grafana 提供同一数
 
 `events` 里可填写独立查到的记录，字段包括 `p_busy`、`template_change`、`cross_rack` 和 `d_kv_pressure`。有指标却没有对应排障记录时，报告会列出待查线索。项目内的阈值用于样例回放，应用到自己的服务前要用业务基线重新校准。
 
-## 运行与大模型模式
+## 使用模型调查
 
-Windows 在 PowerShell 里调用 `.\start.cmd`。已有虚拟环境时也可以直接运行下面的命令。开发环境使用 Python 3.12。
+本地终端使用支持工具调用的 OpenAI 兼容接口时，在当前终端注入 `TRIAGE_MODEL` 和 `TRIAGE_API_KEY`，如需自定义网关，再设置 `TRIAGE_BASE_URL`。Windows 运行 `.\start.cmd ask --remote`，Linux 发布包运行 `sh ./start.sh ask --remote`。输入实际服务、故障现象和要查的时间范围。
 
-```powershell
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -X utf8 -m triage run network
-```
-
-使用支持工具调用的 OpenAI 兼容模型时，在运行终端的环境中设置 `TRIAGE_MODEL` 和 `TRIAGE_API_KEY`，自定义网关另设 `TRIAGE_BASE_URL`。运行 `.\start.cmd run network --mode model`。模型读取调查问题和当前指标，返回要执行的工具。模型调用失败会在轨迹中显示并由规则继续调查。
-
-需要 API 或 Prometheus 指标端点时启动服务，再打开 [接口文档](http://127.0.0.1:9418/docs)。
-
-```powershell
-.\start.cmd serve
-```
-
-目前发布的是试用候选版本。生产部署、真实事故和团队值班流程请按[首个真实团队的验收](#首个真实团队的验收)核对。处置建议由值班员复核执行。
+团队部署在服务进程中设置相同变量，并在对应服务目录的 `alert_investigation` 中设置 `model: true`。模型根据已有证据选择查询，响应超时或无法通过校验时由规则继续取证。更多配置见 [使用与部署指南](docs/USAGE.md#4-使用模型和终端)。
