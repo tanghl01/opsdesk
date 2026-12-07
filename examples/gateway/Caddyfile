@@ -1,0 +1,56 @@
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$OPSDESK_PUBLIC_ORIGIN} {
+	@entry path /opsdesk /opsdesk/* /api/opsdesk/context
+	handle @entry {
+		reverse_proxy {$OPSDESK_BACKEND:127.0.0.1:9417}
+	}
+
+	@oauth path /oauth2/start /oauth2/callback /oauth2/sign_in /oauth2/sign_out
+	handle @oauth {
+		reverse_proxy {$OPSDESK_OAUTH_PROXY:127.0.0.1:4180}
+	}
+
+	# Machine routes keep their own bearer credentials. OpsDesk verifies them.
+	@machines path /metrics /api/team/receivers/*/webhook
+	handle @machines {
+		reverse_proxy {$OPSDESK_BACKEND:127.0.0.1:9417}
+	}
+
+	handle /api/* {
+		header Cache-Control "no-store"
+		@cli header Authorization "Bearer *"
+		handle @cli {
+			reverse_proxy {$OPSDESK_BACKEND:127.0.0.1:9417} {
+				header_up -Cookie
+			}
+		}
+		handle {
+			reverse_proxy {$OPSDESK_OAUTH_PROXY:127.0.0.1:4180} {
+				header_up -Authorization
+				header_up -X-Forwarded-Access-Token
+			}
+		}
+	}
+
+	@root path /
+	redir @root /opsdesk/ 302
+	handle {
+		respond 404
+	}
+}
+
+# OAuth2 Proxy sends the access token only to this loopback upstream.
+http://{$OPSDESK_AUTH_BRIDGE:127.0.0.1:4181} {
+	bind 127.0.0.1
+	reverse_proxy {$OPSDESK_BACKEND:127.0.0.1:9417} {
+		header_up Authorization "Bearer {http.request.header.X-Forwarded-Access-Token}"
+		header_up -X-Forwarded-Access-Token
+		header_up -Cookie
+	}
+}
