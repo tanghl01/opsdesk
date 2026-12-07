@@ -31,7 +31,7 @@ from .service import SNAPSHOT_QUESTION, ModelUnavailable, Snapshot, diagnose_cas
 from .team_desk import TEAM_QUEUE_READY, check_session_identity, create_team_router, team_queue_status
 
 store = open_store()
-app = FastAPI(title="Inference Triage Agent")
+app = FastAPI(title="OpsDesk")
 app.include_router(create_router(store))
 
 
